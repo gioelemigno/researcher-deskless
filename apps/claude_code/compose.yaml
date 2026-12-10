@@ -1,0 +1,4 @@
+services:
+  main:
+    volumes:
+      - ../../data/claude_code:/data/claude_code
