@@ -1,0 +1,143 @@
+---
+# Requires the `vscode` app to be listed BEFORE `rust` in config.yaml:
+# this playbook uses the `code` CLI and the /opt/vscode-extensions directory
+# created by apps/vscode/playbook.yaml (exposed to VS Code via VSCODE_EXTENSIONS).
+#
+# Layout:
+#   /opt/rust/rustup  toolchains (baked into the image, RUSTUP_HOME)
+#   /opt/rust/cargo   rustup proxies: cargo, rustc, rustup, clippy... (on PATH)
+#   /data/cargo       CARGO_HOME at runtime: crate registry/git cache and
+#                     `cargo install` binaries, so they survive restarts
+- name: Install Rust environment
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Check that VS Code is installed
+      stat:
+        path: /usr/bin/code
+      register: vscode_bin
+
+    - name: Fail if VS Code is missing
+      fail:
+        msg: "The 'rust' app needs the 'vscode' app. Put 'vscode' before 'rust' in config.yaml."
+      when: not vscode_bin.stat.exists
+
+    - name: Install compilers and libraries crates commonly link against
+      apt:
+        name:
+          - build-essential
+          - pkg-config
+          - libssl-dev
+          - curl
+          - ca-certificates
+          - git
+        state: present
+        update_cache: yes
+
+    - name: Install rustup with the stable toolchain
+      shell: >
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs
+        | sh -s -- -y --no-modify-path --profile default --default-toolchain stable
+      args:
+        creates: /opt/rust/cargo/bin/rustup
+      environment:
+        RUSTUP_HOME: /opt/rust/rustup
+        CARGO_HOME: /opt/rust/cargo
+
+    - name: Add rust-src (needed by rust-analyzer for std completions)
+      command: /opt/rust/cargo/bin/rustup component add rust-src
+      environment:
+        RUSTUP_HOME: /opt/rust/rustup
+        CARGO_HOME: /opt/rust/cargo
+
+    - name: Check that the toolchain runs
+      command: /opt/rust/cargo/bin/cargo --version
+      environment:
+        RUSTUP_HOME: /opt/rust/rustup
+        CARGO_HOME: /opt/rust/cargo
+      register: cargo_version
+      changed_when: false
+
+    - name: Show installed toolchain
+      debug:
+        msg: "Installed {{ cargo_version.stdout }}"
+
+    - name: Make the toolchain writable by the runtime user
+      # Lets `rustup update` / `rustup component add` work at runtime
+      # (changes are lost when the container is recreated).
+      command: chmod -R a+rwX /opt/rust
+
+    - name: Install VS Code extensions (rust-analyzer, CodeLLDB, Even Better TOML)
+      # Root needs --no-sandbox and an explicit --user-data-dir.
+      command: >
+        /usr/bin/code --no-sandbox
+        --user-data-dir /tmp/vscode-build-userdata
+        --extensions-dir /opt/vscode-extensions
+        --install-extension {{ item }}
+      loop:
+        - rust-lang.rust-analyzer
+        - vadimcn.vscode-lldb
+        - tamasfe.even-better-toml
+
+    - name: Make extensions writable by the runtime user
+      command: chmod -R a+rwX /opt/vscode-extensions
+
+    - name: Cleanup temporary VS Code user data
+      file:
+        path: /tmp/vscode-build-userdata
+        state: absent
+
+    - name: Set Rust environment for every shell
+      # VS Code's integrated terminal starts a non-login interactive bash,
+      # which reads /etc/bash.bashrc (not /etc/profile.d).
+      blockinfile:
+        path: /etc/bash.bashrc
+        marker: "# {mark} rust settings (managed by ansible)"
+        block: |
+          export RUSTUP_HOME=/opt/rust/rustup
+          export CARGO_HOME=/data/cargo
+          case ":$PATH:" in
+            *:/opt/rust/cargo/bin:*) ;;
+            *) export PATH="/data/cargo/bin:/opt/rust/cargo/bin:$PATH" ;;
+          esac
+
+    - name: Register Rust launcher
+      # PATH is set here so VS Code itself (and rust-analyzer, debug tasks)
+      # can find cargo, not only shells that read bash.bashrc.
+      copy:
+        dest: /opt/launcher/apps/rust.json
+        content: |
+          {
+            "name": "Rust",
+            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/rust"],
+            "color": "#CE422B",
+            "env": {
+              "XDG_CONFIG_HOME": "/data/vscode/config",
+              "VSCODE_EXTENSIONS": "/opt/vscode-extensions",
+              "RUSTUP_HOME": "/opt/rust/rustup",
+              "CARGO_HOME": "/data/cargo",
+              "PATH": "/data/cargo/bin:/opt/rust/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            }
+          }
+
+- name: Setup Rust at startup
+  hosts: localhost
+  connection: local
+  tags: startup
+  tasks:
+    - name: Create Rust project, Cargo and VS Code settings directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0755'
+      loop:
+        - /data/rust
+        - /data/cargo
+        - /data/cargo/bin
+        - /data/vscode
+        - /data/vscode/config
+        - /data/vscode/config/Code
+        - /data/vscode/config/Code/User

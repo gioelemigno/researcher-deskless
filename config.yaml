@@ -10,5 +10,8 @@ apps:
   - desktop
   - vscode
   - latex
+  - claude_code
   - syncthing
   - nautilus
+  - uv 
+  - rust

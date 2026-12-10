@@ -1,0 +1,72 @@
+---
+# Installs uv (Astral's Python package and project manager) system-wide.
+# No dependency on other apps; uv is a command-line tool, so there is no launcher.
+# Cache, managed Pythons and `uv tool` installs live under /data/uv so they
+# survive container restarts.
+- name: Install uv
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Install prerequisites
+      apt:
+        name:
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: yes
+
+    - name: Install uv and uvx to /usr/local/bin
+      # UV_NO_MODIFY_PATH stops the installer from editing root's shell profiles.
+      shell: >
+        curl -LsSf https://astral.sh/uv/install.sh
+        | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+      args:
+        creates: /usr/local/bin/uv
+
+    - name: Check that uv runs
+      command: /usr/local/bin/uv --version
+      register: uv_version
+      changed_when: false
+
+    - name: Show installed uv version
+      debug:
+        msg: "Installed {{ uv_version.stdout }}"
+
+    - name: Point uv at persistent directories for every shell
+      # VS Code's integrated terminal starts a non-login interactive bash,
+      # which reads /etc/bash.bashrc (not /etc/profile.d).
+      blockinfile:
+        path: /etc/bash.bashrc
+        marker: "# {mark} uv settings (managed by ansible)"
+        block: |
+          export UV_CACHE_DIR=/data/uv/cache
+          export UV_PYTHON_INSTALL_DIR=/data/uv/python
+          export UV_TOOL_DIR=/data/uv/tools
+          export UV_TOOL_BIN_DIR=/data/uv/bin
+          # Cache and projects may sit on different filesystems; copy instead
+          # of hardlinking to avoid uv's fallback warning.
+          export UV_LINK_MODE=copy
+          case ":$PATH:" in
+            *:/data/uv/bin:*) ;;
+            *) export PATH="/data/uv/bin:$PATH" ;;
+          esac
+
+- name: Setup uv at startup
+  hosts: localhost
+  connection: local
+  tags: startup
+  tasks:
+    - name: Create uv data directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0755'
+      loop:
+        - /data/uv
+        - /data/uv/cache
+        - /data/uv/python
+        - /data/uv/tools
+        - /data/uv/bin

@@ -1,0 +1,149 @@
+---
+# Requires the `vscode` app to be listed BEFORE `claude-code` in config.yaml:
+# this playbook uses the `code` CLI and the /opt/vscode-extensions directory
+# created by apps/vscode/playbook.yaml (exposed to VS Code via VSCODE_EXTENSIONS).
+- name: Install Claude Code environment
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Check that VS Code is installed
+      stat:
+        path: /usr/bin/code
+      register: vscode_bin
+
+    - name: Fail if VS Code is missing
+      fail:
+        msg: "The 'claude-code' app needs the 'vscode' app. Put 'vscode' before 'claude-code' in config.yaml."
+      when: not vscode_bin.stat.exists
+
+    - name: Install tooling used by Claude Code
+      apt:
+        name:
+          - git
+          - ripgrep
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: yes
+
+    # The distro's nodejs is too old (Ubuntu 22.04 ships v12), so use NodeSource.
+    # Don't install the distro's `npm` package: NodeSource's nodejs bundles npm
+    # and conflicts with it.
+    - name: Create apt keyrings directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Add NodeSource signing key
+      get_url:
+        url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+        dest: /etc/apt/keyrings/nodesource.asc
+        mode: '0644'
+
+    - name: Add NodeSource repository (Node.js 22 LTS)
+      apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_22.x nodistro main"
+        filename: nodesource
+        state: present
+
+    - name: Pin NodeSource above the distro's nodejs
+      copy:
+        dest: /etc/apt/preferences.d/nodesource
+        content: |
+          Package: nodejs
+          Pin: origin deb.nodesource.com
+          Pin-Priority: 1001
+
+    - name: Install Node.js from NodeSource
+      apt:
+        name: nodejs
+        state: latest
+        update_cache: yes
+
+    - name: Check Node.js version (Claude Code needs Node 18+)
+      command: node --version
+      register: node_version
+      changed_when: false
+
+    - name: Fail if Node.js is too old
+      fail:
+        msg: "Claude Code needs Node.js 18 or newer, found {{ node_version.stdout }}."
+      when: (node_version.stdout | regex_replace('^v', '')) is version('18.0.0', '<')
+
+    - name: Install the Claude Code CLI globally
+      # Installs to /usr/local so every runtime user can run `claude`.
+      npm:
+        name: "@anthropic-ai/claude-code"
+        global: yes
+        state: present
+
+    - name: Install VS Code extension (Claude Code)
+      # Root needs --no-sandbox and an explicit --user-data-dir.
+      command: >
+        /usr/bin/code --no-sandbox
+        --user-data-dir /tmp/vscode-build-userdata
+        --extensions-dir /opt/vscode-extensions
+        --install-extension {{ item }}
+      loop:
+        - anthropic.claude-code
+
+    - name: Make extensions writable by the runtime user
+      command: chmod -R a+rwX /opt/vscode-extensions
+
+    - name: Cleanup temporary VS Code user data
+      file:
+        path: /tmp/vscode-build-userdata
+        state: absent
+
+    - name: Register Claude Code launcher
+      copy:
+        dest: /opt/launcher/apps/claude-code.json
+        content: |
+          {
+            "name": "Claude Code",
+            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/claude_code/projects"],
+            "color": "#D97757",
+            "env": {
+              "XDG_CONFIG_HOME": "/data/vscode/config",
+              "VSCODE_EXTENSIONS": "/opt/vscode-extensions",
+              "CLAUDE_CONFIG_DIR": "/data/claude_code",
+              "DISABLE_AUTOUPDATER": "1"
+            }
+          }
+
+- name: Setup Claude Code at startup
+  hosts: localhost
+  connection: local
+  tags: startup
+  tasks:
+    - name: Create project, Claude and VS Code settings directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0755'
+      loop:
+        - /data/claude_code/projects
+        - /data/claude_code
+        - /data/vscode
+        - /data/vscode/config
+        - /data/vscode/config/Code
+        - /data/vscode/config/Code/User
+
+    - name: Write default Claude Code settings (only if none exist)
+      copy:
+        dest: /data/claude/settings.json
+        force: no
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0644'
+        content: |
+          {
+            "env": {
+              "DISABLE_AUTOUPDATER": "1"
+            }
+          }
