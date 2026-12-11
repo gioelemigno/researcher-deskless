@@ -1,0 +1,11 @@
+services:
+  main:
+    environment:
+      # Git identity and settings live on the drive
+      - GIT_CONFIG_GLOBAL=/data/git/config
+      # Proxy socket created by the entrypoint (see utils/entrypoint.sh)
+      - SSH_AUTH_SOCK=/run/proxy/ssh-agent.sock
+    volumes:
+      - ../../data/git:/data/git
+      # Host SSH agent. Falls back to /dev/null on hosts without an agent.
+      - ${HOST_SSH_AUTH_SOCK:-/dev/null}:/run/host/ssh-agent.sock

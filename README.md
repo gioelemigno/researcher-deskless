@@ -14,6 +14,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 |-----|------|---------|-------|
 | `zotero` | [Zotero](https://www.zotero.org/) | Reference manager: collect, organize, cite | |
 | `obsidian` | [Obsidian](https://obsidian.md/) | Knowledge base: notes, links, ideas | |
+| `git` | [Git](https://git-scm.com/) | Version control, with SSH access through the host's agent (command line only, no launcher entry) | |
 | `vscode` | [VS Code](https://code.visualstudio.com/) | Code and text editor | |
 | `latex` | [LaTeX Workshop](https://github.com/James-Yu/LaTeX-Workshop) | LaTeX writing: TeX Live (full), LaTeX Workshop, LTeX+ grammar check (US English) | `vscode` |
 | `claude_code` | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | AI coding assistant: CLI and VS Code extension | `vscode` |
@@ -155,9 +156,22 @@ The container starts as root, creates a `researcher` user with UID/GID 1000, fix
 The UID/GID is fixed to 1000 on purpose (see `PUID`/`PGID` in the `Makefile`). It does not follow the host user, so files on the drive keep the same owner on every machine and the same image runs on every host. On a host where your UID is not 1000:
 
 - you need `sudo` to edit files in `data/` directly from the host (the apps inside the container are not affected);
-- audio may not work, because the host's PulseAudio socket only accepts your host user.
+- audio and the SSH agent are forwarded through a small proxy (`socat`) that runs as your host UID.
 
 Ownership only matters on filesystems that store it, such as ext4. On exFAT or FAT32 drives it is ignored.
+
+### Git and SSH
+
+With the `git` app enabled, set your identity once inside the container. It is saved on the drive in `data/git/`:
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+SSH uses the host's SSH agent when there is one, so your private key never enters the container. Anything running in the container can use the agent while it is up; add your key with `ssh-add -c` on the host to confirm each use.
+
+For machines without your key, you can put a dedicated, passphrase-protected key in `data/git/ssh/id_ed25519` (mode `600`) and register it on GitHub.
 
 Each app is fully self-contained in its `apps/<name>/` folder:
 

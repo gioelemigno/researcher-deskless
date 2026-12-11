@@ -11,6 +11,7 @@ services:
       - DISPLAY=${DISPLAY:?err}
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
+      - HOST_UID=${HOST_UID:?err}
       - PULSE_SERVER=unix:/run/user/${PUID:?err}/pulse/native
       - HOST_DISPLAY=${HOST_DISPLAY:?err}
       - HOST_XAUTHORITY=${HOST_XAUTHORITY:?err}

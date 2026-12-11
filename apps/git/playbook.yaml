@@ -1,0 +1,57 @@
+---
+# Git with SSH access. No launcher entry: it is a command-line tool.
+#
+# Keys are tried in this order:
+#   1. the host's SSH agent (the private key never enters the container)
+#   2. an optional key stored on the drive: /data/git/ssh/id_ed25519
+#
+# Set your identity once; it is saved on the drive:
+#   git config --global user.name "Your Name"
+#   git config --global user.email "you@example.com"
+- name: Install Git
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Install git and the SSH client
+      apt:
+        name:
+          - git
+          - openssh-client
+        state: present
+        update_cache: yes
+
+    # Published at https://api.github.com/meta
+    - name: Trust GitHub's SSH host keys
+      copy:
+        dest: /etc/ssh/ssh_known_hosts
+        mode: '0644'
+        content: |
+          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+          github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
+
+    - name: Configure SSH to use the drive for its key and known hosts
+      copy:
+        dest: /etc/ssh/ssh_config.d/researcher-deskless.conf
+        mode: '0644'
+        content: |
+          Host *
+              IdentityFile /data/git/ssh/id_ed25519
+              UserKnownHostsFile /data/git/ssh/known_hosts
+
+- name: Setup Git at startup
+  hosts: localhost
+  connection: local
+  tags: startup
+  tasks:
+    - name: Create Git directories
+      file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: /data/git, mode: '0755' }
+        - { path: /data/git/ssh, mode: '0700' }
