@@ -18,7 +18,7 @@ SENTINEL := $(SCRIPT_DIR)/.last-build
 # pigz compresses on all CPU cores; its output is ordinary gzip
 COMPRESS := $(shell command -v pigz 2>/dev/null || echo gzip)
 
-VERSION := v0.5.1
+VERSION := v0.5.2
 #$(shell git rev-parse --short HEAD)
 
 SHELL_PREFIX := PUID=$(PUID) PGID=$(PGID) VERSION=$(VERSION) HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) HOST_DISPLAY=$(HOST_DISPLAY) HOST_XAUTHORITY=$(HOST_XAUTHORITY) HOST_SSH_AUTH_SOCK=$(HOST_SSH_AUTH_SOCK)

@@ -5,6 +5,7 @@
 # below it. Keep slow, rarely changed apps at the top.
 
 apps:
+  # - desktop
   - vscode
   - latex
   - git
@@ -13,7 +14,6 @@ apps:
   - zotero
   - obsidian
   - chrome
-  - desktop
   - claude_code
   - syncthing
   - nautilus
