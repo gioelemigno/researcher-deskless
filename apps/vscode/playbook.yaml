@@ -95,3 +95,15 @@
         - /data/vscode/config
         - /data/vscode/extensions
         - /data/vscode/workspace
+        - /data/vscode/shared
+
+    # VS Code keeps the list of trusted folders in ~/.vscode-shared, which is
+    # lost with the container. Link it to the drive.
+    - name: Keep trusted folders on the drive
+      file:
+        src: /data/vscode/shared
+        dest: /home/researcher/.vscode-shared
+        state: link
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        follow: no
