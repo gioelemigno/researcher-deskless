@@ -2,3 +2,5 @@ data/
 *.tar.gz
 .last-build
 /compose.yaml
+/Dockerfile
+/.build/

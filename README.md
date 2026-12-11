@@ -42,6 +42,8 @@ Every host machine needs:
 - An X11 display (standard on Ubuntu with Xorg)
 - Python3
 
+Optional, on the machine where you build: `pigz` (`sudo apt install pigz`) saves the image much faster, using all CPU cores.
+
 ---
 
 ## Project structure
@@ -55,15 +57,16 @@ researcher-deskless/
 ├── data/
 │   └── zotero/                ← Zotero library and profile (auto-created)
 ├── utils/
-│   ├── build.py               ← Runs playbooks at build time
 │   ├── entrypoint.sh          ← Container entrypoint
 │   ├── generate-compose.py    ← Generates compose.yaml from config.yaml
+│   ├── generate-dockerfile.py ← Generates the Dockerfile, one layer per app
 │   ├── launcher.py            ← GUI launcher
 │   └── startup.py             ← Runs playbooks at startup
 ├── compose.main.yaml          ← Base compose file (generic, never edited)
 ├── compose.yaml               ← Generated from config.yaml, do not edit
 ├── config.yaml                ← Edit this to choose your apps
-├── Dockerfile
+├── Dockerfile.template        ← Base of the Dockerfile
+├── Dockerfile                 ← Generated from config.yaml, do not edit
 ├── LICENSE
 ├── Makefile
 └── README.md
@@ -101,7 +104,7 @@ Do this once on any machine with internet access:
 make build
 ```
 
-This generates `compose.yaml`, builds the image, and saves it as `researcher-deskless-<version>.tar.gz` on the drive (the version is set by `VERSION` in the `Makefile`).
+This generates `compose.yaml` and the `Dockerfile`, builds the image, and saves it as `researcher-deskless-<version>.tar.gz` on the drive (the version is set by `VERSION` in the `Makefile`).
 
 ### 4. Run
 
@@ -144,7 +147,7 @@ Closing the launcher terminates all running apps.
 |--------|-------------|
 | `make run` | Rebuild if config changed, load image if needed, start the launcher |
 | `make build` | Generate compose, build image and save to tar |
-| `make generate` | Generate compose.yaml from config.yaml |
+| `make generate` | Generate compose.yaml and Dockerfile from config.yaml |
 | `make help` | Show available targets |
 
 ---
@@ -248,6 +251,26 @@ Nothing is written to the host machine except Docker's image cache, which is saf
 
 ```bash
 docker image rm researcher-deskless
+```
+
+---
+
+## Build time
+
+Each app is installed in its own Docker layer, in the order of `config.yaml`. When you rebuild, Docker reuses the layers that did not change:
+
+- changing the `startup` plays of an app reinstalls nothing;
+- changing the `build` plays of an app reinstalls it **and every app below it** in `config.yaml`;
+- adding an app at the end of the list installs only that app.
+
+So keep slow, rarely changed apps (such as `latex`) at the top. The cache is stored by Docker on the host, so the first build on a new machine installs everything.
+
+Cached apps are not updated. To get the latest versions, rebuild from scratch:
+
+```bash
+make generate
+docker builder prune -a    # clears Docker's whole build cache
+make build
 ```
 
 ---

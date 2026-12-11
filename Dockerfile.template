@@ -23,15 +23,16 @@ RUN apt-get update && apt-get install -y \
     bash-completion \
     && rm -rf /var/lib/apt/lists/*
 
-COPY config.yaml /build/config.yaml
-COPY apps/ /apps/
-COPY utils/build.py /build/build.py
-COPY utils/startup.py /build/startup.py
-
 RUN mkdir -p /opt/launcher/apps /opt/launcher/scripts
-COPY utils/launcher.py /opt/launcher/launcher.py
 
-RUN python3 /build/build.py
+# One layer per app, filled in by utils/generate-dockerfile.py
+# @APPS@
+
+# Everything below is cheap to rebuild, so it goes after the apps
+COPY apps/ /apps/
+COPY config.yaml /build/config.yaml
+COPY utils/startup.py /build/startup.py
+COPY utils/launcher.py /opt/launcher/launcher.py
 
 COPY utils/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
