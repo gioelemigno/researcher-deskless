@@ -1,14 +1,43 @@
 #!/bin/bash
 set -e
 
-HOST_UID=${PUID:-1000}
-HOST_GID=${PGID:-1000}
+RUN_UID=${PUID:-1000}
+RUN_GID=${PGID:-1000}
+HOST_UID=${HOST_UID:-$RUN_UID}
 
-echo "==> Running as PUID=$HOST_UID PGID=$HOST_GID"
+echo "==> Running as PUID=$RUN_UID PGID=$RUN_GID (host UID: $HOST_UID)"
 echo "==> DISPLAY=$DISPLAY"
 
-groupadd -f -g "$HOST_GID" researcher
-id -u researcher &>/dev/null || useradd -u "$HOST_UID" -g "$HOST_GID" -m researcher
+groupadd -f -g "$RUN_GID" researcher
+id -u researcher &>/dev/null || useradd -u "$RUN_UID" -g "$RUN_GID" -m researcher
+
+# Host sockets only accept the host user, whose UID may differ from ours.
+# socat runs as the host UID and exposes a socket our group can use.
+proxy_socket() {
+    setpriv --reuid="$HOST_UID" --regid="$RUN_GID" --clear-groups \
+        socat "UNIX-LISTEN:$2,fork,unlink-early,mode=660" "UNIX-CONNECT:$1" &
+}
+install -d -o "$HOST_UID" -g "$RUN_GID" -m 0750 /run/proxy
+
+# SSH (git app): a key on the drive takes priority over the host's agent.
+# Otherwise the host's key is tried first, and it may belong to another account.
+if [ -f /data/git/ssh/id_ed25519 ]; then
+    echo "==> Using the SSH key on the drive"
+elif [ -S /run/host/ssh-agent.sock ]; then
+    echo "==> Forwarding host SSH agent"
+    proxy_socket /run/host/ssh-agent.sock /run/proxy/ssh-agent.sock
+fi
+
+# PulseAudio: only needs the proxy when the UIDs differ
+PULSE_SOCKET="/run/user/$RUN_UID/pulse/native"
+if [ "$HOST_UID" != "$RUN_UID" ] && [ -S "$PULSE_SOCKET" ]; then
+    echo "==> Forwarding host PulseAudio"
+    proxy_socket "$PULSE_SOCKET" /run/proxy/pulse.sock
+    export PULSE_SERVER=unix:/run/proxy/pulse.sock
+    # Shared memory does not work through the proxy
+    mkdir -p /etc/pulse/client.conf.d
+    echo "enable-shm = no" > /etc/pulse/client.conf.d/proxy.conf
+fi
 
 mkdir -p /run/dbus
 dbus-daemon --system --fork 2>/dev/null || true
@@ -17,4 +46,4 @@ echo "==> Running startup tasks..."
 python3 /build/startup.py
 
 echo "==> Launching researcher-deskless..."
-exec gosu "$HOST_UID" python3 /opt/launcher/launcher.py 2>&1
+exec gosu "$RUN_UID" python3 /opt/launcher/launcher.py 2>&1

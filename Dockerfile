@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     fonts-noto-color-emoji \
     x11-xserver-utils \
     pulseaudio-utils \
+    socat \
     && rm -rf /var/lib/apt/lists/*
 
 COPY config.yaml /build/config.yaml

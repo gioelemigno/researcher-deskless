@@ -2,6 +2,7 @@
 # Comment out any app you don't want installed
 
 apps:
+  - git
   - freecad
   - terminal
   - zotero
