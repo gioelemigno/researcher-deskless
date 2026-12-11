@@ -6,11 +6,11 @@ HOST_GID := $(shell id -g)
 HOST_DISPLAY := $(DISPLAY)
 HOST_XAUTHORITY := $(XAUTHORITY)
 
-PUID := 1000 
-#$(shell id -u)
-
-PGID := 1000 
-#$(shell id -g)
+# The container user is always UID/GID 1000, on purpose: files on the drive keep
+# the same owner on every machine, and one image works on every host.
+# Do not switch this to $(shell id -u) / $(shell id -g).
+PUID := 1000
+PGID := 1000
 
 SENTINEL := $(SCRIPT_DIR)/.last-build
 
@@ -53,7 +53,7 @@ check-rebuild:
 
 run: check-rebuild
 	mkdir -p data/
-	@if ! docker image inspect researcher-deskless:$(VERSION) &>/dev/null; then \
+	@if ! docker image inspect researcher-deskless:$(VERSION) >/dev/null 2>&1; then \
 		if [ -f $(SCRIPT_DIR)/researcher-deskless-$(VERSION).tar.gz ]; then \
 			echo "==> Loading image..."; \
 			docker load < $(SCRIPT_DIR)/researcher-deskless-$(VERSION).tar.gz; \
