@@ -19,8 +19,11 @@ proxy_socket() {
 }
 install -d -o "$HOST_UID" -g "$RUN_GID" -m 0750 /run/proxy
 
-# SSH agent (mounted by the git app)
-if [ -S /run/host/ssh-agent.sock ]; then
+# SSH (git app): a key on the drive takes priority over the host's agent.
+# Otherwise the host's key is tried first, and it may belong to another account.
+if [ -f /data/git/ssh/id_ed25519 ]; then
+    echo "==> Using the SSH key on the drive"
+elif [ -S /run/host/ssh-agent.sock ]; then
     echo "==> Forwarding host SSH agent"
     proxy_socket /run/host/ssh-agent.sock /run/proxy/ssh-agent.sock
 fi

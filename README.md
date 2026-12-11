@@ -162,16 +162,56 @@ Ownership only matters on filesystems that store it, such as ext4. On exFAT or F
 
 ### Git and SSH
 
-With the `git` app enabled, set your identity once inside the container. It is saved on the drive in `data/git/`:
+With the `git` app enabled, do this once, on the first run. Everything is saved on the drive in `data/git/`.
+
+Open a terminal inside the container (the `terminal` app, or the terminal in VS Code).
+
+**1. Set your identity**
 
 ```bash
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
 ```
 
-SSH uses the host's SSH agent when there is one, so your private key never enters the container. Anything running in the container can use the agent while it is up; add your key with `ssh-add -c` on the host to confirm each use.
+**2. Generate an SSH key for the drive**
 
-For machines without your key, you can put a dedicated, passphrase-protected key in `data/git/ssh/id_ed25519` (mode `600`) and register it on GitHub.
+```bash
+ssh-keygen -t ed25519 -C "researcher-deskless" -f /data/git/ssh/id_ed25519
+```
+
+Choose a passphrase when asked: it protects the key if you lose the drive.
+
+**3. Add the key to GitHub**
+
+Print the public key and copy the whole line:
+
+```bash
+cat /data/git/ssh/id_ed25519.pub
+```
+
+On GitHub, open [Settings → SSH and GPG keys](https://github.com/settings/keys), click **New SSH key**, give it a title (for example `pendrive`), keep the type **Authentication Key**, paste the line and click **Add SSH key**.
+
+**4. Restart and check**
+
+Close the launcher, run `make run` again, then in a container terminal:
+
+```bash
+ssh -T git@github.com
+```
+
+It should answer `Hi <your-username>!`. You can now push from any machine you plug the drive into.
+
+#### Which key is used
+
+| On the drive | SSH uses |
+|--------------|----------|
+| `data/git/ssh/id_ed25519` exists | the drive's key; the host's SSH agent is not forwarded |
+| no key | the host's SSH agent, if there is one |
+
+This is checked when the container starts.
+
+- **Drive key:** you are the same GitHub user on every machine. Use it only on machines you trust. If you lose the drive, delete the key on GitHub.
+- **Host agent:** the private key never enters the container, but you are whoever that key belongs to. Anything running in the container can use the agent while it is up; add your key with `ssh-add -c` on the host to confirm each use.
 
 Each app is fully self-contained in its `apps/<name>/` folder:
 

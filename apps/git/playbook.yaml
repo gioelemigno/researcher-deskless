@@ -1,9 +1,9 @@
 ---
 # Git with SSH access. No launcher entry: it is a command-line tool.
 #
-# Keys are tried in this order:
-#   1. the host's SSH agent (the private key never enters the container)
-#   2. an optional key stored on the drive: /data/git/ssh/id_ed25519
+# Which key is used (decided at startup, see utils/entrypoint.sh):
+#   - the key on the drive, /data/git/ssh/id_ed25519, if it exists
+#   - otherwise the host's SSH agent
 #
 # Set your identity once; it is saved on the drive:
 #   git config --global user.name "Your Name"
