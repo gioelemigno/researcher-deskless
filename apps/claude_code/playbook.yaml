@@ -109,7 +109,7 @@
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",
               "VSCODE_EXTENSIONS": "/opt/vscode-extensions",
-              "CLAUDE_CONFIG_DIR": "/data/claude_code",
+              "CLAUDE_CONFIG_DIR": "/data/claude_code/config",
               "DISABLE_AUTOUPDATER": "1"
             }
           }
@@ -126,9 +126,12 @@
         owner: "{{ lookup('env', 'PUID') }}"
         group: "{{ lookup('env', 'PGID') }}"
         mode: '0755'
+      # Keep config and projects as siblings: Claude Code stores session data
+      # in $CLAUDE_CONFIG_DIR/projects/, which must not be the projects folder.
       loop:
-        - /data/claude_code/projects
         - /data/claude_code
+        - /data/claude_code/config
+        - /data/claude_code/projects
         - /data/vscode
         - /data/vscode/config
         - /data/vscode/config/Code
@@ -136,7 +139,7 @@
 
     - name: Write default Claude Code settings (only if none exist)
       copy:
-        dest: /data/claude/settings.json
+        dest: /data/claude_code/config/settings.json
         force: no
         owner: "{{ lookup('env', 'PUID') }}"
         group: "{{ lookup('env', 'PGID') }}"

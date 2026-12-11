@@ -1,6 +1,6 @@
 # researcher-deskless
 
-> A portable Docker environment for researchers. Carry your full note-taking and reference management setup on a USB drive and run it on any Ubuntu machine.
+> A portable Docker environment for researchers. Carry your full research setup (references, notes, writing and coding tools) on a USB drive and run it on any Ubuntu machine.
 
 A minimal GUI launcher lets you start any tool independently. The launcher stays open so you can run multiple apps at the same time.
 
@@ -8,11 +8,25 @@ A minimal GUI launcher lets you start any tool independently. The launcher stays
 
 ## What's inside
 
-| Tool | Purpose | Status |
-|------|---------|--------|
-| [Zotero](https://www.zotero.org/) | Reference manager — collect, organize, cite | ✅ Available |
-| [Obsidian](https://obsidian.md/) | Knowledge base — notes, links, ideas | *Coming soon*|
-| [VS Code + LaTeX](https://github.com/James-Yu/LaTeX-Workshop) | LaTeX writing: TeX Live (full), LaTeX Workshop, LTeX+ grammar check (US English) | ✅ Available (`latex` app, needs `vscode`) |
+Each tool is an app you can enable in `config.yaml`, using the name in the first column.
+
+| App | Tool | Purpose | Needs |
+|-----|------|---------|-------|
+| `zotero` | [Zotero](https://www.zotero.org/) | Reference manager: collect, organize, cite | |
+| `obsidian` | [Obsidian](https://obsidian.md/) | Knowledge base: notes, links, ideas | |
+| `vscode` | [VS Code](https://code.visualstudio.com/) | Code and text editor | |
+| `latex` | [LaTeX Workshop](https://github.com/James-Yu/LaTeX-Workshop) | LaTeX writing: TeX Live (full), LaTeX Workshop, LTeX+ grammar check (US English) | `vscode` |
+| `claude_code` | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | AI coding assistant: CLI and VS Code extension | `vscode` |
+| `rust` | [Rust](https://www.rust-lang.org/) | Rust toolchain (rustup), rust-analyzer, CodeLLDB | `vscode` |
+| `uv` | [uv](https://docs.astral.sh/uv/) | Python package and project manager (command line only, no launcher entry) | |
+| `freecad` | [FreeCAD](https://www.freecad.org/) | 3D CAD modeller | |
+| `chrome` | [Google Chrome](https://www.google.com/chrome/) | Web browser | |
+| `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
+| `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
+| `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
+| `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
+
+Apps in the **Needs** column must be listed **before** the app that needs them in `config.yaml`.
 
 All data lives on the drive. All tools run in Docker. No installation required on the host beyond Docker itself.
 
@@ -72,7 +86,10 @@ Edit `config.yaml` to select which apps to install:
 ```yaml
 apps:
   - zotero
-  # - obsidian
+  - obsidian
+  - vscode
+  - latex      # needs vscode, listed above
+  # - freecad
 ```
 
 ### 3. Build the Docker image
@@ -83,7 +100,7 @@ Do this once on any machine with internet access:
 make build
 ```
 
-This generates `compose.yaml`, builds the image, and saves it as `researcher-deskless.tar.gz` on the drive.
+This generates `compose.yaml`, builds the image, and saves it as `researcher-deskless-<version>.tar.gz` on the drive (the version is set by `VERSION` in the `Makefile`).
 
 ### 4. Run
 
@@ -93,7 +110,7 @@ On any Ubuntu machine:
 make run
 ```
 
-If the app list in `config.yaml` has changed since the last build, the image will be rebuilt automatically. If the image is not loaded on the current machine, it will be loaded from `researcher-deskless.tar.gz`. The launcher window will then open.
+If the app list in `config.yaml` has changed since the last build, the image will be rebuilt automatically. If the image is not loaded on the current machine, it will be loaded from `researcher-deskless-<version>.tar.gz`. The launcher window will then open.
 
 ---
 
@@ -133,7 +150,14 @@ Closing the launcher terminates all running apps.
 
 ## How it works
 
-The container starts as root, creates a user matching your host UID/GID, fixes ownership of the data directories, then drops privileges before launching the GUI launcher. This ensures your files on the drive are always owned by the correct user regardless of which machine you plug into.
+The container starts as root, creates a `researcher` user with UID/GID 1000, fixes ownership of the data directories, then drops privileges before launching the GUI launcher.
+
+The UID/GID is fixed to 1000 on purpose (see `PUID`/`PGID` in the `Makefile`). It does not follow the host user, so files on the drive keep the same owner on every machine and the same image runs on every host. On a host where your UID is not 1000:
+
+- you need `sudo` to edit files in `data/` directly from the host (the apps inside the container are not affected);
+- audio may not work, because the host's PulseAudio socket only accepts your host user.
+
+Ownership only matters on filesystems that store it, such as ext4. On exFAT or FAT32 drives it is ignored.
 
 Each app is fully self-contained in its `apps/<name>/` folder:
 
@@ -142,7 +166,7 @@ Each app is fully self-contained in its `apps/<name>/` folder:
 
 ```
 USB drive
-├── researcher-deskless.tar.gz  ──►  docker load
+├── researcher-deskless-<version>.tar.gz  ──►  docker load
 ├── data/zotero/   ── -v mount ──►  /data/zotero   (inside container)
 └── utils/launcher.py                    │
                                     Tkinter GUI
