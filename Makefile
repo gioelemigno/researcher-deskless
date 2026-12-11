@@ -15,6 +15,9 @@ PGID := 1000
 
 SENTINEL := $(SCRIPT_DIR)/.last-build
 
+# pigz compresses on all CPU cores; its output is ordinary gzip
+COMPRESS := $(shell command -v pigz 2>/dev/null || echo gzip)
+
 VERSION := v0.5.1
 #$(shell git rev-parse --short HEAD)
 
@@ -28,17 +31,19 @@ help:
 	@echo "Targets:"
 	@echo "  run       Build if config changed, then start the launcher"
 	@echo "  build     Generate compose, build image and save to tar"
-	@echo "  generate  Generate compose.yaml from config.yaml"
+	@echo "  generate  Generate compose.yaml and Dockerfile from config.yaml"
 	@echo "  help      Show this help message"
 
 generate:
 	@echo "==> Generating compose.yaml..."
 	@python3 $(SCRIPT_DIR)/utils/generate-compose.py
+	@echo "==> Generating Dockerfile..."
+	@python3 $(SCRIPT_DIR)/utils/generate-dockerfile.py
 
 build: generate
 	mkdir -p ./data
 	$(SHELL_PREFIX) docker compose build
-	docker save researcher-deskless:$(VERSION) | gzip > $(SCRIPT_DIR)/researcher-deskless-$(VERSION).tar.gz
+	docker save researcher-deskless:$(VERSION) | $(COMPRESS) > $(SCRIPT_DIR)/researcher-deskless-$(VERSION).tar.gz
 	@grep -v '^\s*#' $(SCRIPT_DIR)/config.yaml | grep -v '^\s*$$' > $(SENTINEL)
 	@echo "==> Image saved to $(SCRIPT_DIR)/researcher-deskless-$(VERSION).tar.gz"
 

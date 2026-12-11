@@ -1,7 +1,12 @@
 # researcher-deskless configuration
 # Comment out any app you don't want installed
 
+# The order matters for build time: changing an app also reinstalls every app
+# below it. Keep slow, rarely changed apps at the top.
+
 apps:
+  - vscode
+  - latex
   - git
   - freecad
   - terminal
@@ -9,8 +14,6 @@ apps:
   - obsidian
   - chrome
   - desktop
-  - vscode
-  - latex
   - claude_code
   - syncthing
   - nautilus
