@@ -157,6 +157,8 @@
           alias ll='ls -lah --color=auto'
           alias grep='grep --color=auto'
 
+          [ -f /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
+
     - name: Write bash_profile to source bashrc on login shell
       copy:
         dest: /home/researcher/.bash_profile

@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y \
     x11-xserver-utils \
     pulseaudio-utils \
     socat \
+    bash-completion \
     && rm -rf /var/lib/apt/lists/*
 
 COPY config.yaml /build/config.yaml
