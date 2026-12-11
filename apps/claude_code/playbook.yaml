@@ -104,12 +104,12 @@
         content: |
           {
             "name": "Claude Code",
-            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/projects"],
+            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/claude_code/projects"],
             "color": "#D97757",
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",
               "VSCODE_EXTENSIONS": "/opt/vscode-extensions",
-              "CLAUDE_CONFIG_DIR": "/data/claude",
+              "CLAUDE_CONFIG_DIR": "/data/claude_code",
               "DISABLE_AUTOUPDATER": "1"
             }
           }
@@ -127,8 +127,8 @@
         group: "{{ lookup('env', 'PGID') }}"
         mode: '0755'
       loop:
-        - /data/projects
-        - /data/claude
+        - /data/claude_code/projects
+        - /data/claude_code
         - /data/vscode
         - /data/vscode/config
         - /data/vscode/config/Code
