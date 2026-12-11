@@ -179,7 +179,10 @@ git config --global user.email "you@example.com"
 ssh-keygen -t ed25519 -C "researcher-deskless" -f /data/git/ssh/id_ed25519
 ```
 
-Choose a passphrase when asked: it protects the key if you lose the drive.
+When asked for a passphrase:
+
+- **If the drive is not encrypted,** set one: it protects the key if you lose the drive. You will be asked for it on every push and pull.
+- **If the drive is encrypted,** you can leave it empty (press Enter twice). The encryption protects the key while the drive is locked, but not while it is unlocked: anything that can read the file then can copy it.
 
 **3. Add the key to GitHub**
 
