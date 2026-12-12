@@ -3,10 +3,10 @@ import sys
 import os
 from pathlib import Path
 
-with open("config.yaml") as f:
-    config = yaml.safe_load(f)
+from profiles import enabled_apps
 
-apps = config.get("apps", [])
+# Optional argument: the profile to run
+apps = enabled_apps(*sys.argv[1:])
 
 includes = ["compose.main.yaml"]
 

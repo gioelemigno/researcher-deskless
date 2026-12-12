@@ -1,6 +1,8 @@
 # researcher-deskless configuration
-# Comment out any app you don't want installed
 
+# Apps installed in the image. Changing this list rebuilds the image.
+# Comment out any app you don't want installed.
+#
 # The order matters for build time: changing an app also reinstalls every app
 # below it. Keep slow, rarely changed apps at the top.
 
@@ -17,6 +19,43 @@ apps:
   - claude_code
   - syncthing
   - nautilus
-  - uv 
+  - uv
   - rust
-  # - docker    # gives root access to the host, see README
+  - docker      # installed, but only usable in profiles that list it
+
+# Enabled in every profile
+common:
+  - terminal
+  - nautilus
+  - chrome
+  - git
+  - syncthing
+
+# Enabled with `make run <profile>`, on top of `common`.
+# Changing these does not rebuild the image.
+profiles:
+  write:
+    - vscode
+    - latex
+    - zotero
+    - obsidian
+    - claude_code
+
+  notes:
+    - obsidian
+
+  code:
+    - vscode
+    - uv
+    - rust
+    - claude_code
+
+  cad:
+    - freecad
+
+  dev:          # docker gives root access to the host, see README
+    - vscode
+    - uv
+    - rust
+    - claude_code
+    - docker

@@ -11,8 +11,10 @@ def load_apps():
     apps = []
     if not os.path.exists(APPS_DIR):
         return apps
+    # APPS holds the apps of the profile being run; each app registers as <app>.json
+    enabled = os.environ["APPS"].split() if "APPS" in os.environ else None
     for f in sorted(os.listdir(APPS_DIR)):
-        if f.endswith(".json"):
+        if f.endswith(".json") and (enabled is None or f[:-len(".json")] in enabled):
             with open(os.path.join(APPS_DIR, f)) as fh:
                 apps.append(json.load(fh))
     return apps

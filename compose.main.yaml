@@ -9,6 +9,7 @@ services:
     container_name: researcher-deskless
     environment:
       - DISPLAY=${DISPLAY:?err}
+      - APPS=${APPS-}
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - HOST_UID=${HOST_UID:?err}

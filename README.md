@@ -25,7 +25,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
 | `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
-| `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Off by default, [read this first](#docker) | |
+| `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Only enabled by [profiles](#profiles) that list it, [read this first](#docker) | |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
 
 Apps in the **Needs** column must be listed **before** the app that needs them in `config.yaml`.
@@ -100,6 +100,8 @@ apps:
   # - freecad
 ```
 
+Then group them into [profiles](#profiles), and remove from `common` and `profiles` any app you did not install.
+
 ### 3. Build the Docker image
 
 Do this once on any machine with internet access:
@@ -115,7 +117,8 @@ This generates `compose.yaml` and the `Dockerfile`, builds the image, and saves 
 On any Ubuntu machine:
 
 ```bash
-make run
+make run              # every installed app, except docker
+make run <profile>    # only the apps of a profile, for example: make run write
 ```
 
 If the app list in `config.yaml` has changed since the last build, the image will be rebuilt automatically. If the image is not loaded on the current machine, it will be loaded from `researcher-deskless-<version>.tar.gz`. The launcher window will then open.
@@ -124,9 +127,60 @@ Only the app list is checked. After editing a playbook, a compose file or anythi
 
 ---
 
+## Profiles
+
+A profile is the set of apps you want for one session. All profiles share one image: `apps` in `config.yaml` says what is installed, and `profiles` says what is enabled when you run.
+
+```yaml
+apps:             # installed in the image
+  - vscode
+  - latex
+  - obsidian
+  - terminal
+
+common:           # enabled in every profile
+  - terminal
+
+profiles:
+  write:
+    - vscode
+    - latex
+  notes:
+    - obsidian
+```
+
+`make run notes` enables `obsidian` and `terminal`. The profiles that come with the project:
+
+| Profile | For | Apps, besides `common` |
+|---------|-----|------------------------|
+| `write` | Papers and notes | `vscode`, `latex`, `zotero`, `obsidian`, `claude_code` |
+| `notes` | Notes only | `obsidian` |
+| `code` | Programming | `vscode`, `uv`, `rust`, `claude_code` |
+| `cad` | 3D design | `freecad` |
+| `dev` | Programming with containers | `vscode`, `uv`, `rust`, `claude_code`, `docker` |
+
+`common` is `terminal`, `nautilus`, `chrome`, `git` and `syncthing`.
+
+An app that is not enabled has no launcher entry, runs no startup tasks and gets none of its mounts (data folder, devices, sockets). Editing `common` or `profiles` does not rebuild the image.
+
+Rules:
+
+- every app in a profile must also be listed under `apps`;
+- `latex`, `claude_code` and `rust` need `vscode` in the same profile;
+- only one profile can be given, and it cannot be named like a Make target (`build`, `help`, ...);
+- a plain `make run` enables every installed app except `docker`.
+
+Limits:
+
+- The software of the other apps is still in the image. For example, VS Code extensions installed by other apps still load, but what they save outside the enabled data folders is lost.
+- The `docker` app mounts the whole of `data/`, so a profile with it can reach every app's files.
+- A profile limits one session, not the drive: see [Security](#security).
+
+---
+
 ## The launcher
 
-When you run `make run`, a small GUI launcher opens, with one card for each installed app that has a launcher entry (`git` and `uv` have none). Each app runs as an independent process, so you can run multiple tools at the same time or restart one if it crashes.
+When you run `make run`, a small GUI launcher opens, with one card for each enabled app that has a launcher entry (`git` and `uv` have none). Each app runs as an independent process, so you can run multiple tools at the same time or restart one if it crashes.
 
 ```
 ┌─────────────────────────────────────┐
@@ -158,7 +212,7 @@ Closing the launcher terminates all running apps.
 
 | Target | Description |
 |--------|-------------|
-| `make run` | Rebuild if config changed, load image if needed, start the launcher |
+| `make run [profile]` | Rebuild if the app list changed, load image if needed, start the launcher |
 | `make build` | Generate compose, build image and save to tar |
 | `make generate` | Generate compose.yaml and Dockerfile from config.yaml |
 | `make help` | Show available targets |
@@ -178,7 +232,7 @@ Ownership only matters on filesystems that store it, such as ext4. On exFAT or F
 
 ### Docker
 
-The `docker` app lets you run `docker` and `docker compose` from a terminal inside the container. It is off by default: uncomment it in `config.yaml`.
+The `docker` app lets you run `docker` and `docker compose` from a terminal inside the container. It is only enabled when you run a profile that lists it, such as `make run dev`.
 
 > **Warning:** this gives everything inside the container, including AI assistants, scripts and editor extensions, the equivalent of **root on the host**. Read [Security](#security) before you enable it.
 
@@ -337,7 +391,8 @@ The apps run as the unprivileged `researcher` user, but the container is closely
 
 Access to the Docker socket is **root access to the host**, with no password. For example, any process in the container can start a new container that mounts the host's whole disk. It can then read and change any file, including other users' files, and install something that stays after you unplug the drive. Running as `researcher` does not prevent this.
 
-- Enable it only if you need it, and comment it out again in `config.yaml` when you do not.
+- Use a profile with `docker` only when you need it. To rule it out altogether, comment it out under `apps` and remove it from the profiles.
+- Profiles are not a security boundary between sessions: something running with Docker access can change `config.yaml`, the `Makefile` or the image on the drive, and so affect later sessions.
 - Do not use it on machines where you are not allowed to have root, such as shared or work computers, even if your user can already run Docker there.
 - Be careful with what runs unattended: AI assistants allowed to execute commands, editor extensions, install scripts of packages.
 - Check what you left running with `docker ps` before you unplug the drive.
@@ -374,8 +429,10 @@ make build
 
 1. Create `apps/<name>/playbook.yaml` with `build` and `startup` tagged plays
 2. Create `apps/<name>/compose.yaml` with the app's volume mounts
-3. Add the app name to `config.yaml`
+3. Add the app name under `apps` in `config.yaml`, and to the profiles that should have it
 4. Run `make build`
+
+Name the launcher file `<name>.json`, like the app folder, or the launcher will not show it in any session. If the app needs another one at run time, add it to `NEEDS` in `utils/profiles.py`.
 
 A minimal `compose.yaml` (paths are relative to the app folder):
 
@@ -423,6 +480,35 @@ The `playbook.yaml` structure:
         group: "{{ lookup('env', 'PGID') }}"
         mode: '0755'
 ```
+
+---
+
+## Future ideas
+
+### Weight and dependencies
+
+Not implemented yet. Today the apps are installed in the order they are written under `apps`, and you have to keep that order right by hand (see [Build time](#build-time)). The idea is that each app declares its own weight and dependencies in `apps/<name>/app.yaml`:
+
+```yaml
+weight: 100
+needs: [vscode, texlive]
+```
+
+- A heavier app is installed earlier, whatever the order in `config.yaml`.
+- A dependency wins over weight: what an app `needs` is always installed before it.
+- Apps with the same weight are sorted by name. An app without a weight counts as 0 and is installed last.
+
+**How to weigh an app.** Start from the size of its layer, shown by:
+
+```bash
+docker history --no-trunc --format '{{.Size}}  {{.CreatedBy}}' researcher-deskless:<version> | grep ansible-playbook
+```
+
+Then lower the weight of an app you change or update often, so that rebuilding it reinstalls fewer of the others. Leave gaps between the numbers so new apps fit in.
+
+LaTeX shows why the two work together. TeX Live is by far the heaviest part but does not need VS Code, while the LaTeX extensions do. Split into two apps, `texlive` (a high weight, no dependencies) is installed first, and a change to `vscode` no longer reinstalls it.
+
+Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git` and `uv` 30.
 
 ---
 

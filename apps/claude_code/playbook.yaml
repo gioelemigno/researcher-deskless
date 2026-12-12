@@ -100,7 +100,7 @@
 
     - name: Register Claude Code launcher
       copy:
-        dest: /opt/launcher/apps/claude-code.json
+        dest: /opt/launcher/apps/claude_code.json
         content: |
           {
             "name": "Claude Code",
