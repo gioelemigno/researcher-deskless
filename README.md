@@ -37,10 +37,12 @@ All data lives on the drive. All tools run in Docker. No installation required o
 
 Every host machine needs:
 
-- Ubuntu 22.04 or later
-- Docker installed
-- An X11 display (standard on Ubuntu with Xorg)
-- Python3
+- Ubuntu 22.04 or later, on an x86_64 processor
+- Docker with Docker Compose 2.20 or later, usable without `sudo`
+- An X11 display (standard on Ubuntu with Xorg), with `DISPLAY` and `XAUTHORITY` set
+- `make` and `xhost` (package `x11-xserver-utils`)
+
+To build the image you also need internet access, `python3` and PyYAML (`python3-yaml`).
 
 Optional, on the machine where you build: `pigz` (`sudo apt install pigz`) saves the image much faster, using all CPU cores.
 
@@ -51,11 +53,11 @@ Optional, on the machine where you build: `pigz` (`sudo apt install pigz`) saves
 ```
 researcher-deskless/
 ├── apps/
-│   └── zotero/
-│       ├── compose.yaml       ← Zotero compose fragment (volumes)
-│       └── playbook.yaml      ← Zotero Ansible playbook (install + startup)
+│   └── <name>/                ← One folder per app
+│       ├── compose.yaml       ← Compose fragment (volumes, devices, environment)
+│       └── playbook.yaml      ← Ansible playbook (install + startup)
 ├── data/
-│   └── zotero/                ← Zotero library and profile (auto-created)
+│   └── <name>/                ← The app's files (auto-created)
 ├── utils/
 │   ├── entrypoint.sh          ← Container entrypoint
 │   ├── generate-compose.py    ← Generates compose.yaml from config.yaml
@@ -63,6 +65,7 @@ researcher-deskless/
 │   ├── launcher.py            ← GUI launcher
 │   └── startup.py             ← Runs playbooks at startup
 ├── compose.main.yaml          ← Base compose file (generic, never edited)
+├── .build/                    ← Generated build steps of each app, do not edit
 ├── compose.yaml               ← Generated from config.yaml, do not edit
 ├── config.yaml                ← Edit this to choose your apps
 ├── Dockerfile.template        ← Base of the Dockerfile
@@ -79,8 +82,8 @@ researcher-deskless/
 ### 1. Clone the repository onto your USB drive
 
 ```bash
-git clone https://github.com/gioelemigno/researcher-deskless.git /media/$USER/your-drive/
-cd /media/$USER/your-drive/
+git clone https://github.com/gioelemigno/researcher-deskless.git /media/$USER/your-drive/researcher-deskless
+cd /media/$USER/your-drive/researcher-deskless
 ```
 
 ### 2. Choose your apps
@@ -116,26 +119,35 @@ make run
 
 If the app list in `config.yaml` has changed since the last build, the image will be rebuilt automatically. If the image is not loaded on the current machine, it will be loaded from `researcher-deskless-<version>.tar.gz`. The launcher window will then open.
 
+Only the app list is checked. After editing a playbook, a compose file or anything in `utils/`, run `make build` yourself.
+
 ---
 
 ## The launcher
 
-When you run `make run`, a small GUI launcher opens. From there you can start any installed tool with a single click. Each app runs as an independent process — the launcher stays open so you can run multiple tools at the same time or restart one if it crashes.
+When you run `make run`, a small GUI launcher opens, with one card for each installed app that has a launcher entry (`git` and `uv` have none). Each app runs as an independent process, so you can run multiple tools at the same time or restart one if it crashes.
 
 ```
-┌─────────────────────────────────────────┐
-│          researcher-deskless            │
-│       Launch your research tools        │
-│                                         │
-│  ┌───────────────┐  ┌────────────────┐  │
-│  │    Zotero     │  │    Obsidian    │  │
-│  │    running    │  │  not running   │  │
-│  │  [ Launch ]   │  │  [ Launch ]    │  │
-│  └───────────────┘  └────────────────┘  │
-│                                         │
-│  Close this window to exit all apps     │
-└─────────────────────────────────────────┘
+┌─────────────────────────────────────┐
+│         researcher-deskless         │
+│      Launch your research tools     │
+│                                     │
+│  ┌─────────────┐  ┌─────────────┐   │
+│  │   Zotero    │  │  Obsidian   │   │
+│  │   running   │  │ not running │   │
+│  │ [ Launch ]  │  │ [ Launch ]  │   │
+│  │    [ ≡ ]    │  │    [ ≡ ]    │   │
+│  └─────────────┘  └─────────────┘   │
+│                                     │
+│   Close this window to exit all apps│
+└─────────────────────────────────────┘
 ```
+
+The `≡` button opens a menu:
+
+- **Logs:** the app's output, useful when something does not start
+- **Stop:** ask the app to close
+- **Kill:** force it to close
 
 Closing the launcher terminates all running apps.
 
@@ -159,9 +171,28 @@ The container starts as root, creates a `researcher` user with UID/GID 1000, fix
 The UID/GID is fixed to 1000 on purpose (see `PUID`/`PGID` in the `Makefile`). It does not follow the host user, so files on the drive keep the same owner on every machine and the same image runs on every host. On a host where your UID is not 1000:
 
 - you need `sudo` to edit files in `data/` directly from the host (the apps inside the container are not affected);
-- audio and the SSH agent are forwarded through a small proxy (`socat`) that runs as your host UID.
+- audio is forwarded through a small proxy (`socat`) that runs as your host UID (the SSH agent always goes through it).
 
 Ownership only matters on filesystems that store it, such as ext4. On exFAT or FAT32 drives it is ignored.
+
+Each app is fully self-contained in its `apps/<name>/` folder:
+
+- `playbook.yaml` — declares apt packages, downloads and installs the app, registers it with the launcher, and handles startup setup
+- `compose.yaml` — declares the app's volume mounts
+
+```
+USB drive
+├── researcher-deskless-<version>.tar.gz  ──►  docker load
+├── data/zotero/   ── -v mount ──►  /data/zotero   (inside container)
+└── utils/launcher.py                    │
+                                    Tkinter GUI
+                                    ┌────┴─────┐
+                                 Zotero    Obsidian
+                                    └────┬─────┘
+                                    X11 display  ──►  your screen
+```
+
+The container shares the host's network and IPC namespaces, and runs with the `SYS_ADMIN` capability and without a seccomp profile. It is not a strong sandbox: run only software you trust in it.
 
 ### Git and SSH
 
@@ -219,38 +250,43 @@ This is checked when the container starts.
 - **Drive key:** you are the same GitHub user on every machine. Use it only on machines you trust. If you lose the drive, delete the key on GitHub.
 - **Host agent:** the private key never enters the container, but you are whoever that key belongs to. Anything running in the container can use the agent while it is up; add your key with `ssh-add -c` on the host to confirm each use.
 
-Each app is fully self-contained in its `apps/<name>/` folder:
-
-- `playbook.yaml` — declares apt packages, downloads and installs the app, registers it with the launcher, and handles startup setup
-- `compose.yaml` — declares the app's volume mounts
-
-```
-USB drive
-├── researcher-deskless-<version>.tar.gz  ──►  docker load
-├── data/zotero/   ── -v mount ──►  /data/zotero   (inside container)
-└── utils/launcher.py                    │
-                                    Tkinter GUI
-                                    ┌────┴─────┐
-                                 Zotero    Obsidian
-                                    └────┬─────┘
-                                    X11 display  ──►  your screen
-```
-
 ---
 
 ## Data and privacy
 
-All your data stays on the drive under `data/`:
+Each app keeps its files on the drive under `data/`, which appears as `/data/` inside the container:
 
-| App | Host path | Container path |
-|-----|-----------|----------------|
-| Zotero | `data/zotero/` | `/data/zotero` |
-| Obsidian | `data/obsidian/` | `/data/obsidian` |
+| App | Folder on the drive | What is in it |
+|-----|---------------------|---------------|
+| `zotero` | `data/zotero/` | Profile, and the library in `storage/` |
+| `obsidian` | `data/obsidian/` | Settings; create your vaults in `vaults/` |
+| `git` | `data/git/` | Git configuration, SSH key, known hosts |
+| `vscode` | `data/vscode/` | Settings; `workspace/` for your files |
+| `latex` | `data/latex/` | LaTeX projects |
+| `claude_code` | `data/claude_code/` | `config/` and `projects/` |
+| `rust` | `data/rust/` | Rust projects |
+| `uv` | `data/uv/` | Cache, Python versions, installed tools |
+| `freecad` | `data/freecad/` | Settings and files |
+| `chrome` | `data/chrome/` | Browser profile |
+| `nautilus` | `data/nautilus/` | `files/` (Documents, Downloads, Pictures, ...) |
+| `syncthing` | `data/syncthing/` | Configuration |
+| `desktop` | `data/desktop/` | XFCE settings |
 
-Nothing is written to the host machine except Docker's image cache, which is safe to clear with:
+**Everything outside `/data/` is lost when you close the launcher.** In particular:
+
+- Save your files, and point Syncthing's folders and browser downloads, somewhere under `/data/`.
+- The home folder (`/home/researcher`) is not kept, so shell history is lost.
+- VS Code extensions you install yourself are not kept. Those installed at build time are part of the image.
+- Rust's Cargo cache and `cargo install` binaries (`/data/cargo`) are not kept yet: this folder is not mounted on the drive.
+- Start Claude Code from its launcher entry. Run from the `terminal` app, `claude` does not use the configuration on the drive.
+
+The data is not encrypted by this project. Encrypt the drive if you need that.
+
+On the host, Docker keeps the image and the build cache. To remove them:
 
 ```bash
-docker image rm researcher-deskless
+docker image rm researcher-deskless:<version>
+docker builder prune -a    # clears Docker's whole build cache
 ```
 
 ---
@@ -281,6 +317,15 @@ make build
 2. Create `apps/<name>/compose.yaml` with the app's volume mounts
 3. Add the app name to `config.yaml`
 4. Run `make build`
+
+A minimal `compose.yaml` (paths are relative to the app folder):
+
+```yaml
+services:
+  main:
+    volumes:
+      - ../../data/myapp:/data/myapp
+```
 
 The `playbook.yaml` structure:
 
@@ -325,7 +370,7 @@ The `playbook.yaml` structure:
 ## Roadmap
 
 - [x] Zotero 9
-- [ ] Obsidian
+- [x] Obsidian
 - [x] GUI launcher
 - [x] Ansible-based app management
 - [x] Config-driven builds
