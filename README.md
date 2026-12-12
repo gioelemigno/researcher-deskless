@@ -426,16 +426,6 @@ The `playbook.yaml` structure:
 
 ---
 
-## Roadmap
-
-- [x] Zotero 9
-- [x] Obsidian
-- [x] GUI launcher
-- [x] Ansible-based app management
-- [x] Config-driven builds
-
----
-
 ## Contributing
 
 Pull requests are welcome. If something does not work on your machine, open an issue with your Ubuntu version and the output of `make run`.
