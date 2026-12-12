@@ -6,7 +6,11 @@ import os
 with open("/build/config.yaml") as f:
     config = yaml.safe_load(f)
 
-apps = config.get("apps", [])
+# APPS holds the apps of the profile being run
+if "APPS" in os.environ:
+    apps = os.environ["APPS"].split()
+else:
+    apps = config.get("apps", [])
 
 for app in apps:
     playbook = f"/apps/{app}/playbook.yaml"
