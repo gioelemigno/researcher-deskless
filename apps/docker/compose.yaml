@@ -1,0 +1,12 @@
+services:
+  main:
+    environment:
+      # Where data/ is on the host. Use it for bind mounts, see the README.
+      - HOST_DATA=${HOST_DATA:?err}
+    volumes:
+      # The host's Docker daemon: anyone who can use it is root on the host
+      - /var/run/docker.sock:/var/run/docker.sock
+      # data/ again, at the same path as on the host
+      - type: bind
+        source: ${HOST_DATA:?err}
+        target: ${HOST_DATA:?err}

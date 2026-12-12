@@ -6,6 +6,7 @@ HOST_GID := $(shell id -g)
 HOST_DISPLAY := $(DISPLAY)
 HOST_XAUTHORITY := $(XAUTHORITY)
 HOST_SSH_AUTH_SOCK := $(SSH_AUTH_SOCK)
+HOST_DATA := $(SCRIPT_DIR)/data
 
 # The container user is always UID/GID 1000, on purpose: files on the drive keep
 # the same owner on every machine, and one image works on every host.
@@ -21,7 +22,7 @@ COMPRESS := $(shell command -v pigz 2>/dev/null || echo gzip)
 VERSION := v0.5.2
 #$(shell git rev-parse --short HEAD)
 
-SHELL_PREFIX := PUID=$(PUID) PGID=$(PGID) VERSION=$(VERSION) HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) HOST_DISPLAY=$(HOST_DISPLAY) HOST_XAUTHORITY=$(HOST_XAUTHORITY) HOST_SSH_AUTH_SOCK=$(HOST_SSH_AUTH_SOCK)
+SHELL_PREFIX := PUID=$(PUID) PGID=$(PGID) VERSION=$(VERSION) HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) HOST_DISPLAY=$(HOST_DISPLAY) HOST_XAUTHORITY=$(HOST_XAUTHORITY) HOST_SSH_AUTH_SOCK=$(HOST_SSH_AUTH_SOCK) HOST_DATA="$(HOST_DATA)"
 
 .PHONY: help run build generate check-rebuild
 

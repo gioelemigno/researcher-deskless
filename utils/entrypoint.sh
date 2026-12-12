@@ -39,6 +39,15 @@ if [ "$HOST_UID" != "$RUN_UID" ] && [ -S "$PULSE_SOCKET" ]; then
     echo "enable-shm = no" > /etc/pulse/client.conf.d/proxy.conf
 fi
 
+# Docker (docker app): the socket belongs to a group whose GID differs between
+# machines, so give the user whatever group owns it here
+if [ -S /var/run/docker.sock ]; then
+    DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+    echo "==> Giving access to the host's Docker (GID $DOCKER_GID)"
+    getent group "$DOCKER_GID" >/dev/null || groupadd -g "$DOCKER_GID" hostdocker
+    usermod -aG "$DOCKER_GID" researcher
+fi
+
 mkdir -p /run/dbus
 dbus-daemon --system --fork 2>/dev/null || true
 

@@ -25,6 +25,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
 | `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
+| `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Off by default, [read this first](#docker) | |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
 
 Apps in the **Needs** column must be listed **before** the app that needs them in `config.yaml`.
@@ -175,6 +176,30 @@ The UID/GID is fixed to 1000 on purpose (see `PUID`/`PGID` in the `Makefile`). I
 
 Ownership only matters on filesystems that store it, such as ext4. On exFAT or FAT32 drives it is ignored.
 
+### Docker
+
+The `docker` app lets you run `docker` and `docker compose` from a terminal inside the container. It is off by default: uncomment it in `config.yaml`.
+
+> **Warning:** this gives everything inside the container, including AI assistants, scripts and editor extensions, the equivalent of **root on the host**. Read [Security](#security) before you enable it.
+
+Containers run on the **host's** Docker, next to researcher-deskless, not inside it:
+
+- images, containers and volumes are stored on the host, not on the drive;
+- containers you start keep running after you close the launcher, until you stop them.
+
+#### Mounting folders
+
+The host's Docker reads bind mount paths from the host, where `/data` does not exist. Work from `$HOST_DATA`, which is the same `data/` folder under its path on the host:
+
+```bash
+cd "$HOST_DATA/claude_code/projects/my-project"
+docker run --rm -v "$PWD:/app" python:3.12 ls /app
+```
+
+Do the same before `docker compose up` if the Compose file mounts local folders. From a `/data/...` path, Docker does not report an error: it creates an empty folder on the host and mounts that instead.
+
+Only folders under `data/` can be mounted this way. `docker build` works from any folder.
+
 Each app is fully self-contained in its `apps/<name>/` folder:
 
 - `playbook.yaml` — declares apt packages, downloads and installs the app, registers it with the launcher, and handles startup setup
@@ -282,12 +307,46 @@ Each app keeps its files on the drive under `data/`, which appears as `/data/` i
 
 The data is not encrypted by this project. Encrypt the drive if you need that.
 
-On the host, Docker keeps the image and the build cache. To remove them:
+On the host, Docker keeps the image and the build cache (and, with the [`docker`](#docker) app, whatever you create with it). To remove them:
 
 ```bash
 docker image rm researcher-deskless:<version>
 docker builder prune -a    # clears Docker's whole build cache
 ```
+
+---
+
+## Security
+
+The container makes your setup portable. It is **not a sandbox**: do not rely on it to run code you do not trust.
+
+### Without the `docker` app
+
+The apps run as the unprivileged `researcher` user, but the container is closely tied to the host:
+
+| Setting | What it means |
+|---------|---------------|
+| X11 socket, `xhost +local:docker` | Apps can see your screen, read what you type in other windows and send input to them. The `xhost` permission covers local connections in general and stays until you log out; `xhost -local:docker` removes it. |
+| `network_mode: host` | Apps share the host's network, including services listening on `localhost`. |
+| `ipc: host` | Apps share the host's shared memory. |
+| `SYS_ADMIN`, `seccomp:unconfined` | Weaker isolation than a default container: breaking out is easier. |
+| PulseAudio socket | Apps can play and record audio. |
+| Host SSH agent (`git` app, no key on the drive) | Apps can authenticate as you, see [Which key is used](#which-key-is-used). |
+
+### With the `docker` app
+
+Access to the Docker socket is **root access to the host**, with no password. For example, any process in the container can start a new container that mounts the host's whole disk. It can then read and change any file, including other users' files, and install something that stays after you unplug the drive. Running as `researcher` does not prevent this.
+
+- Enable it only if you need it, and comment it out again in `config.yaml` when you do not.
+- Do not use it on machines where you are not allowed to have root, such as shared or work computers, even if your user can already run Docker there.
+- Be careful with what runs unattended: AI assistants allowed to execute commands, editor extensions, install scripts of packages.
+- Check what you left running with `docker ps` before you unplug the drive.
+
+### The drive and the machines you use
+
+- `make run` runs the `Makefile` and loads the image from the drive on the host. Anyone who can write to the drive, including a compromised machine you plugged it into, can change what runs on the next one.
+- Whoever controls a host can read everything the container uses, including the files and keys on the unlocked drive. Use the drive only on machines you trust.
+- The data is not encrypted by this project, see [Data and privacy](#data-and-privacy).
 
 ---
 
