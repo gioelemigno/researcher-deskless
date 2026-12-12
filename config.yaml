@@ -19,3 +19,4 @@ apps:
   - nautilus
   - uv 
   - rust
+  # - docker    # gives root access to the host, see README
