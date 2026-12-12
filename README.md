@@ -170,6 +170,14 @@ Rules:
 - only one profile can be given, and it cannot be named like a Make target (`build`, `help`, ...);
 - a plain `make run` enables every installed app except `docker`.
 
+### Which data is mounted
+
+`data/` is not mounted as a whole: each app's `compose.yaml` mounts only its own folder, and only the enabled apps' files are used. Without `obsidian` in the profile, `data/obsidian` stays on the drive and your notes are not visible at `/data/obsidian`.
+
+You may still find an empty `/data/obsidian`. The image creates that folder, and those of `chrome`, `freecad`, `nautilus`, `syncthing` and `vscode`, at build time. It is not your data: it belongs to root, and anything in it is lost when you close the launcher.
+
+**The exception is `docker`,** which mounts the whole of `data/` at its path on the host. In the `dev` profile your notes are reachable at `$HOST_DATA/obsidian`, even without `obsidian`.
+
 Limits:
 
 - The software of the other apps is still in the image. For example, VS Code extensions installed by other apps still load, but what they save outside the enabled data folders is lost.
