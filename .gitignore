@@ -4,3 +4,4 @@ data/
 /compose.yaml
 /Dockerfile
 /.build/
+__pycache__/
