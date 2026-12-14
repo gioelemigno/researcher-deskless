@@ -24,6 +24,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `chrome` | [Google Chrome](https://www.google.com/chrome/) | Web browser | |
 | `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
 | `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
+| `flameshot` | [Flameshot](https://flameshot.org/) | Screenshots with annotations: **Launch** starts one, to copy, save or pin on screen. What you copy or pin lasts until you close the launcher | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
 | `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Only enabled by [profiles](#profiles) that list it, [read this first](#docker) | |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
@@ -159,7 +160,7 @@ profiles:
 | `cad` | 3D design | `freecad` |
 | `dev` | Programming with containers | `vscode`, `uv`, `rust`, `claude_code`, `docker` |
 
-`common` is `terminal`, `nautilus`, `chrome`, `git` and `syncthing`.
+`common` is `terminal`, `nautilus`, `chrome`, `git`, `syncthing` and `flameshot`.
 
 An app that is not enabled has no launcher entry, runs no startup tasks and gets none of its mounts (data folder, devices, sockets). Editing `common` or `profiles` does not rebuild the image.
 
@@ -281,6 +282,14 @@ USB drive
 
 The container shares the host's network and IPC namespaces, and runs with the `SYS_ADMIN` capability and without a seccomp profile. It is not a strong sandbox: run only software you trust in it.
 
+### Screenshots
+
+Flameshot's **Launch** button starts one capture. Select an area, then copy it, save it or pin it on the screen.
+
+- **Copy and Pin** are kept by a Flameshot process that starts with the first capture and stays in the background, even when the card shows *not running*. Closing the launcher ends it, so the copied image and the pins are lost.
+- **Save** writes to `data/flameshot/screenshots/` by default.
+- While the Desktop app is open, its clipboard bridge handles text only and can overwrite a copied screenshot.
+
 ### Git and SSH
 
 With the `git` app enabled, do this once, on the first run. Everything is saved on the drive in `data/git/`.
@@ -357,6 +366,7 @@ Each app keeps its files on the drive under `data/`, which appears as `/data/` i
 | `chrome` | `data/chrome/` | Browser profile |
 | `nautilus` | `data/nautilus/` | `files/` (Documents, Downloads, Pictures, ...) |
 | `syncthing` | `data/syncthing/` | Configuration |
+| `flameshot` | `data/flameshot/` | Settings; saved screenshots in `screenshots/` |
 | `desktop` | `data/desktop/` | XFCE settings |
 
 **Everything outside `/data/` is lost when you close the launcher.** In particular:
@@ -516,7 +526,7 @@ Then lower the weight of an app you change or update often, so that rebuilding i
 
 LaTeX shows why the two work together. TeX Live is by far the heaviest part but does not need VS Code, while the LaTeX extensions do. Split into two apps, `texlive` (a high weight, no dependencies) is installed first, and a change to `vscode` no longer reinstalls it.
 
-Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git` and `uv` 30.
+Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git`, `uv` and `flameshot` 30.
 
 ---
 

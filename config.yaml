@@ -22,6 +22,7 @@ apps:
   - uv
   - rust
   - docker      # installed, but only usable in profiles that list it
+  - flameshot
 
 # Enabled in every profile
 common:
@@ -30,6 +31,7 @@ common:
   - chrome
   - git
   - syncthing
+  - flameshot
 
 # Enabled with `make run <profile>`, on top of `common`.
 # Changing these does not rebuild the image.
