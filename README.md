@@ -24,6 +24,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `chrome` | [Google Chrome](https://www.google.com/chrome/) | Web browser | |
 | `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
 | `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
+| `flameshot` | [Flameshot](https://flameshot.org/) | Screenshots with annotations: **Launch** starts one, and it is copied to the clipboard until you close the launcher | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
 | `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Only enabled by [profiles](#profiles) that list it, [read this first](#docker) | |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
@@ -159,7 +160,7 @@ profiles:
 | `cad` | 3D design | `freecad` |
 | `dev` | Programming with containers | `vscode`, `uv`, `rust`, `claude_code`, `docker` |
 
-`common` is `terminal`, `nautilus`, `chrome`, `git` and `syncthing`.
+`common` is `terminal`, `nautilus`, `chrome`, `git`, `syncthing` and `flameshot`.
 
 An app that is not enabled has no launcher entry, runs no startup tasks and gets none of its mounts (data folder, devices, sockets). Editing `common` or `profiles` does not rebuild the image.
 
@@ -357,6 +358,7 @@ Each app keeps its files on the drive under `data/`, which appears as `/data/` i
 | `chrome` | `data/chrome/` | Browser profile |
 | `nautilus` | `data/nautilus/` | `files/` (Documents, Downloads, Pictures, ...) |
 | `syncthing` | `data/syncthing/` | Configuration |
+| `flameshot` | `data/flameshot/` | Settings; saved screenshots in `screenshots/` |
 | `desktop` | `data/desktop/` | XFCE settings |
 
 **Everything outside `/data/` is lost when you close the launcher.** In particular:

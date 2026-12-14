@@ -1,0 +1,62 @@
+- name: Install Flameshot
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Install Flameshot
+      apt:
+        name:
+          - flameshot
+          - xclip
+        state: present
+        update_cache: yes
+
+    - name: Install the start script
+      copy:
+        src: run.sh
+        dest: /opt/launcher/scripts/flameshot.sh
+        mode: '0755'
+
+    - name: Register with launcher
+      copy:
+        dest: /opt/launcher/apps/flameshot.json
+        content: |
+          {
+            "name": "Flameshot",
+            "cmd": ["/opt/launcher/scripts/flameshot.sh"],
+            "color": "#740096",
+            "env": {
+              "XDG_CONFIG_HOME": "/data/flameshot/config"
+            }
+          }
+
+- name: Setup Flameshot at startup
+  hosts: localhost
+  connection: local
+  tags: startup
+  tasks:
+    - name: Create Flameshot directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0755'
+      loop:
+        - /data/flameshot
+        - /data/flameshot/config
+        - /data/flameshot/config/flameshot
+        - /data/flameshot/screenshots
+
+    - name: Write default settings (kept if you already changed them)
+      copy:
+        dest: /data/flameshot/config/flameshot/flameshot.ini
+        force: no
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        content: |
+          [General]
+          savePath=/data/flameshot/screenshots
+          checkForUpdates=false
+          disabledTrayIcon=true
+          showStartupLaunchMessage=false
