@@ -110,7 +110,7 @@
         content: |
           {
             "name": "Rust",
-            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/rust"],
+            "cmd": ["/usr/share/code/code", "--disable-gpu", "/data/rust"],
             "color": "#CE422B",
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",

@@ -55,7 +55,7 @@
         content: |
           {
             "name": "LaTeX",
-            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/latex"],
+            "cmd": ["/usr/share/code/code", "--disable-gpu", "/data/latex"],
             "color": "#008080",
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",
