@@ -282,6 +282,14 @@ USB drive
 
 The container shares the host's network and IPC namespaces, and runs with the `SYS_ADMIN` capability and without a seccomp profile. It is not a strong sandbox: run only software you trust in it.
 
+### Screenshots
+
+Flameshot's **Launch** button starts one capture. Select an area, then copy it, save it or pin it on the screen.
+
+- **Copy and Pin** are kept by a Flameshot process that starts with the first capture and stays in the background, even when the card shows *not running*. Closing the launcher ends it, so the copied image and the pins are lost.
+- **Save** writes to `data/flameshot/screenshots/` by default.
+- While the Desktop app is open, its clipboard bridge handles text only and can overwrite a copied screenshot.
+
 ### Git and SSH
 
 With the `git` app enabled, do this once, on the first run. Everything is saved on the drive in `data/git/`.
@@ -518,7 +526,7 @@ Then lower the weight of an app you change or update often, so that rebuilding i
 
 LaTeX shows why the two work together. TeX Live is by far the heaviest part but does not need VS Code, while the LaTeX extensions do. Split into two apps, `texlive` (a high weight, no dependencies) is installed first, and a change to `vscode` no longer reinstalls it.
 
-Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git` and `uv` 30.
+Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git`, `uv` and `flameshot` 30.
 
 ---
 
