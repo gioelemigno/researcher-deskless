@@ -3,6 +3,7 @@ import subprocess
 import threading
 import json
 import os
+import signal
 
 APPS_DIR = "/opt/launcher/apps"
 
@@ -314,6 +315,9 @@ class Launcher(tk.Tk):
                     stderr=subprocess.PIPE,
                     text=True,
                     bufsize=1,  # line-buffered so output arrives promptly
+                    # A process group of its own, so that Stop and Kill also
+                    # reach the processes the app starts
+                    start_new_session=True,
                 )
                 self.processes[name] = proc
                 self.after(0, lambda: self._set_status(name, "running", "#a6e3a1"))
@@ -335,8 +339,10 @@ class Launcher(tk.Tk):
                 stderr_t.start()
 
                 proc.wait()
-                stdout_t.join()
-                stderr_t.join()
+                # A helper left behind can keep the pipes open forever, so only
+                # wait a moment for the last lines. Later output is still logged.
+                stdout_t.join(timeout=1)
+                stderr_t.join(timeout=1)
 
                 self.after(0, lambda: self._on_exit(app))
 
@@ -393,14 +399,21 @@ class Launcher(tk.Tk):
         proc = self.processes.get(app["name"])
         if proc and proc.poll() is None:
             self._set_status(app["name"], "stopping...", "#f9e2af")
-            proc.terminate()
+            self._signal(proc, signal.SIGTERM)
 
     def _kill(self, app):
         """Send SIGKILL — immediately destroys the process, no cleanup."""
         proc = self.processes.get(app["name"])
         if proc and proc.poll() is None:
             self._set_status(app["name"], "killing...", "#f38ba8")
-            proc.kill()
+            self._signal(proc, signal.SIGKILL)
+
+    def _signal(self, proc, sig):
+        """Signal the app's whole process group."""
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            pass  # it has just exited
 
     def _set_status(self, name, text, color):
         self.status_labels[name].config(text=text, fg=color)
@@ -408,7 +421,7 @@ class Launcher(tk.Tk):
     def on_close(self):
         for proc in self.processes.values():
             if proc.poll() is None:
-                proc.terminate()
+                self._signal(proc, signal.SIGTERM)
         self.destroy()
 
 

@@ -71,14 +71,19 @@
       # Lets GTK/xdg-open discover the .desktop files for evince, eog, totem
       shell: update-desktop-database /usr/share/applications
 
-    # nautilus --no-startup-id
+    - name: Install the start script
+      copy:
+        src: run.sh
+        dest: /opt/launcher/scripts/nautilus.sh
+        mode: '0755'
+
     - name: Register Nautilus with launcher
       copy:
         dest: /opt/launcher/apps/nautilus.json
         content: |
           {
             "name": "Files",
-            "cmd": ["/bin/bash", "-c", "/usr/libexec/gvfsd & /usr/libexec/gvfsd-trash & sleep 1 && /usr/bin/nautilus; pkill -f gvfsd"],
+            "cmd": ["/opt/launcher/scripts/nautilus.sh"],
             "color": "#4A90D9",
             "env": {
               "XDG_DATA_HOME": "/data/nautilus/data",
@@ -86,8 +91,7 @@
               "LANG": "en_US.UTF-8",
               "GTK_THEME": "Yaru-dark",
               "ICON_THEME": "Yaru",
-              "HOME": "/data/nautilus",
-              "DBUS_SESSION_BUS_ADDRESS": "autolaunch:"
+              "HOME": "/data/nautilus"
             }
           }
 - name: Setup Nautilus at startup
