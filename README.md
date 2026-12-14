@@ -24,7 +24,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `chrome` | [Google Chrome](https://www.google.com/chrome/) | Web browser | |
 | `nautilus` | [Files](https://apps.gnome.org/Nautilus/) | File manager | |
 | `terminal` | [Terminator](https://gnome-terminator.org/) | Terminal emulator | |
-| `flameshot` | [Flameshot](https://flameshot.org/) | Screenshots with annotations: **Launch** starts one, and it is copied to the clipboard until you close the launcher | |
+| `flameshot` | [Flameshot](https://flameshot.org/) | Screenshots with annotations: **Launch** starts one, to copy, save or pin on screen. What you copy or pin lasts until you close the launcher | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
 | `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Only enabled by [profiles](#profiles) that list it, [read this first](#docker) | |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |

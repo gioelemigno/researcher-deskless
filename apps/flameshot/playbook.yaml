@@ -7,7 +7,6 @@
       apt:
         name:
           - flameshot
-          - xclip
         state: present
         update_cache: yes
 
