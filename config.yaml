@@ -9,20 +9,20 @@
 apps:
   # - desktop
   - vscode
-  - latex
+  # - latex
   - git
-  - freecad
+  # - freecad
   - terminal
-  - zotero
-  - obsidian
-  - chrome
+  # - zotero
+  # - obsidian
+  # - chrome
   - claude_code
-  - syncthing
+  # - syncthing
   - nautilus
-  - uv
-  - rust
-  - docker      # installed, but only usable in profiles that list it
-  - flameshot
+  # - uv
+  # - rust
+  # - docker      # installed, but only usable in profiles that list it
+  # - flameshot
 
 # Enabled in every profile
 common:
