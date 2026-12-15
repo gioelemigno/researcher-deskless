@@ -3,4 +3,4 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - ../../data/obsidian:/data/obsidian
+      - ../../data/apps/obsidian:/data/obsidian

@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/rust:/data/rust
+      - ../../data/apps/rust:/data/rust

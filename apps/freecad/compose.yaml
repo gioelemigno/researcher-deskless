@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/freecad:/data/freecad
+      - ../../data/apps/freecad:/data/freecad

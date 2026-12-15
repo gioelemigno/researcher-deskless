@@ -18,8 +18,10 @@ for app in apps:
         print(f"ERROR: No compose fragment found for '{app}' at {compose_fragment}")
         sys.exit(1)
     includes.append(compose_fragment)
-    dir_data_app = Path(dir_script / Path(f"../data/{app}")).resolve()
+    dir_data_app = Path(dir_script / Path(f"../data/apps/{app}")).resolve()
     os.makedirs(dir_data_app, exist_ok=True)
+
+os.makedirs(Path(dir_script / "../data/home").resolve(), exist_ok=True)
 
 output = {"include": includes}
 

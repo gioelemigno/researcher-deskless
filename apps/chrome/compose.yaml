@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/chrome:/data/chrome
+      - ../../data/apps/chrome:/data/chrome

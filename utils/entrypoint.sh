@@ -10,6 +10,8 @@ echo "==> DISPLAY=$DISPLAY"
 
 groupadd -f -g "$RUN_GID" researcher
 id -u researcher &>/dev/null || useradd -u "$RUN_UID" -g "$RUN_GID" -m -s /bin/bash researcher
+# Home is mounted from the drive and may belong to the host user: only its top folder needs fixing
+chown "$RUN_UID:$RUN_GID" /home/researcher
 
 # Host sockets only accept the host user, whose UID may differ from ours.
 # socat runs as the host UID and exposes a socket our group can use.

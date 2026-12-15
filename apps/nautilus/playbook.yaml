@@ -88,10 +88,10 @@
             "env": {
               "XDG_DATA_HOME": "/data/nautilus/data",
               "XDG_CONFIG_HOME": "/data/nautilus/config",
+              "XDG_CACHE_HOME": "/data/nautilus/cache",
               "LANG": "en_US.UTF-8",
               "GTK_THEME": "Yaru-dark",
-              "ICON_THEME": "Yaru",
-              "HOME": "/data/nautilus"
+              "ICON_THEME": "Yaru"
             }
           }
 - name: Setup Nautilus at startup
@@ -103,7 +103,7 @@
       shell: |
         echo "Hello from Nautilus"
 
-    - name: Create Nautilus directories
+    - name: Create Nautilus settings directories
       file:
         path: "{{ item }}"
         state: directory
@@ -114,26 +114,30 @@
         - /data/nautilus
         - /data/nautilus/config
         - /data/nautilus/data
-        - /data/nautilus/files
-        - /data/nautilus/files/Documents
-        - /data/nautilus/files/Downloads
-        - /data/nautilus/files/Pictures
-        - /data/nautilus/files/Videos
-        - /data/nautilus/files/Music
-        - /data/nautilus/.local/share/Trash        # gvfs looks for trash here
-        - /data/nautilus/.local/share/Trash/files
-        - /data/nautilus/.local/share/Trash/info
+        - /data/nautilus/cache
+
+    - name: Create the standard folders in home
+      file:
+        path: "/home/researcher/{{ item }}"
+        state: directory
+        owner: "{{ lookup('env', 'PUID') }}"
+        group: "{{ lookup('env', 'PGID') }}"
+        mode: '0755'
+      loop: [Documents, Downloads, Pictures, Videos, Music, .config]
 
     - name: Write xdg-user-dirs config
-      # Redirects the standard XDG folders into /data so they persist across
-      # container restarts and stay under the user-owned data volume
+      # Says where the standard folders are. Files reads the first copy; the
+      # second is where other programs, such as the browser, look for it.
       copy:
-        dest: /data/nautilus/config/user-dirs.dirs
+        dest: "{{ item }}/user-dirs.dirs"
         owner: "{{ lookup('env', 'PUID') }}"
         group: "{{ lookup('env', 'PGID') }}"
         content: |
-          XDG_DOCUMENTS_DIR="/data/nautilus/files/Documents"
-          XDG_DOWNLOAD_DIR="/data/nautilus/files/Downloads"
-          XDG_PICTURES_DIR="/data/nautilus/files/Pictures"
-          XDG_VIDEOS_DIR="/data/nautilus/files/Videos"
-          XDG_MUSIC_DIR="/data/nautilus/files/Music"
+          XDG_DOCUMENTS_DIR="/home/researcher/Documents"
+          XDG_DOWNLOAD_DIR="/home/researcher/Downloads"
+          XDG_PICTURES_DIR="/home/researcher/Pictures"
+          XDG_VIDEOS_DIR="/home/researcher/Videos"
+          XDG_MUSIC_DIR="/home/researcher/Music"
+      loop:
+        - /data/nautilus/config
+        - /home/researcher/.config
