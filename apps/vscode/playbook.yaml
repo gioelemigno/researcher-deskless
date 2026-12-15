@@ -66,7 +66,7 @@
         content: |
           {
             "name": "VS Code",
-            "cmd": ["/usr/bin/code", "--disable-gpu"],
+            "cmd": ["/usr/share/code/code", "--disable-gpu"],
             "color": "#007ACC",
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",

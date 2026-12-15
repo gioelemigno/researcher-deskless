@@ -104,7 +104,7 @@
         content: |
           {
             "name": "Claude Code",
-            "cmd": ["/usr/bin/code", "--disable-gpu", "/data/claude_code/projects"],
+            "cmd": ["/usr/share/code/code", "--disable-gpu", "/data/claude_code/projects"],
             "color": "#D97757",
             "env": {
               "XDG_CONFIG_HOME": "/data/vscode/config",
