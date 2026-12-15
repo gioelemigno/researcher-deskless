@@ -3,4 +3,4 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - ../../data/vscode:/data/vscode
+      - ../../data/apps/vscode:/data/vscode

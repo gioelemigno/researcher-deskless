@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/desktop:/data/desktop
+      - ../../data/apps/desktop:/data/desktop

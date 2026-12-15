@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/nautilus:/data/nautilus
+      - ../../data/apps/nautilus:/data/nautilus

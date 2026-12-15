@@ -58,8 +58,10 @@ researcher-deskless/
 │   └── <name>/                ← One folder per app
 │       ├── compose.yaml       ← Compose fragment (volumes, devices, environment)
 │       └── playbook.yaml      ← Ansible playbook (install + startup)
-├── data/
-│   └── <name>/                ← The app's files (auto-created)
+├── data/                      ← Your files and settings (auto-created)
+│   ├── home/                  ← The home folder: your documents, projects, downloads
+│   └── apps/
+│       └── <name>/            ← The app's settings and files
 ├── utils/
 │   ├── entrypoint.sh          ← Container entrypoint
 │   ├── generate-compose.py    ← Generates compose.yaml from config.yaml
@@ -173,16 +175,19 @@ Rules:
 
 ### Which data is mounted
 
-`data/` is not mounted as a whole: each app's `compose.yaml` mounts only its own folder, and only the enabled apps' files are used. Without `obsidian` in the profile, `data/obsidian` stays on the drive and your notes are not visible at `/data/obsidian`.
+`data/home` is mounted in every profile, as the home folder `/home/researcher`. Every app can read and write it.
+
+The rest of `data/` is not mounted as a whole: each app's `compose.yaml` mounts only its own folder from `data/apps/`, and only the enabled apps' files are used. Without `obsidian` in the profile, `data/apps/obsidian` stays on the drive and your notes are not visible at `/data/obsidian`.
 
 You may still find an empty `/data/obsidian`. The image creates that folder, and those of `chrome`, `freecad`, `nautilus`, `syncthing` and `vscode`, at build time. It is not your data: it belongs to root, and anything in it is lost when you close the launcher.
 
-**The exception is `docker`,** which mounts the whole of `data/` at its path on the host. In the `dev` profile your notes are reachable at `$HOST_DATA/obsidian`, even without `obsidian`.
+**The exception is `docker`,** which mounts the whole of `data/` at its path on the host. In the `dev` profile your notes are reachable at `$HOST_DATA/apps/obsidian`, even without `obsidian`.
 
 Limits:
 
 - The software of the other apps is still in the image. For example, VS Code extensions installed by other apps still load, but what they save outside the enabled data folders is lost.
 - The `docker` app mounts the whole of `data/`, so a profile with it can reach every app's files.
+- Home is shared by all profiles: even `notes` can read what you keep in `data/home`.
 - A profile limits one session, not the drive: see [Security](#security).
 
 ---
@@ -255,7 +260,7 @@ Containers run on the **host's** Docker, next to researcher-deskless, not inside
 The host's Docker reads bind mount paths from the host, where `/data` does not exist. Work from `$HOST_DATA`, which is the same `data/` folder under its path on the host:
 
 ```bash
-cd "$HOST_DATA/claude_code/projects/my-project"
+cd "$HOST_DATA/home/my-project"
 docker run --rm -v "$PWD:/app" python:3.12 ls /app
 ```
 
@@ -271,7 +276,8 @@ Each app is fully self-contained in its `apps/<name>/` folder:
 ```
 USB drive
 ├── researcher-deskless-<version>.tar.gz  ──►  docker load
-├── data/zotero/   ── -v mount ──►  /data/zotero   (inside container)
+├── data/apps/zotero/ ── -v mount ──►  /data/zotero   (inside container)
+├── data/home/        ── -v mount ──►  /home/researcher
 └── utils/launcher.py                    │
                                     Tkinter GUI
                                     ┌────┴─────┐
@@ -287,12 +293,12 @@ The container shares the host's network and IPC namespaces, and runs with the `S
 Flameshot's **Launch** button starts one capture. Select an area, then copy it, save it or pin it on the screen.
 
 - **Copy and Pin** are kept by a Flameshot process that starts with the first capture and stays in the background, even when the card shows *not running*. Closing the launcher ends it, so the copied image and the pins are lost.
-- **Save** writes to `data/flameshot/screenshots/` by default.
+- **Save** writes to `data/apps/flameshot/screenshots/` by default.
 - While the Desktop app is open, its clipboard bridge handles text only and can overwrite a copied screenshot.
 
 ### Git and SSH
 
-With the `git` app enabled, do this once, on the first run. Everything is saved on the drive in `data/git/`.
+With the `git` app enabled, do this once, on the first run. Everything is saved on the drive in `data/apps/git/`.
 
 Open a terminal inside the container (the `terminal` app, or the terminal in VS Code).
 
@@ -350,32 +356,36 @@ This is checked when the container starts.
 
 ## Data and privacy
 
-Each app keeps its files on the drive under `data/`, which appears as `/data/` inside the container:
+Everything is kept on the drive under `data/`, in two places:
+
+- `data/home/` is your home folder, `/home/researcher` in the container. It holds your files: `Documents`, `Downloads`, your projects. It also holds two small files, `.bashrc` and `.bash_profile`, that only point to the terminal's settings, and the shell, VS Code's terminal and other programs that do not know about this project put their own hidden files there too.
+- `data/apps/<app>/` holds each app's settings and files. It appears as `/data/<app>/` inside the container.
 
 | App | Folder on the drive | What is in it |
 |-----|---------------------|---------------|
-| `zotero` | `data/zotero/` | Profile, and the library in `storage/` |
-| `obsidian` | `data/obsidian/` | Settings; create your vaults in `vaults/` |
-| `git` | `data/git/` | Git configuration, SSH key, known hosts |
-| `vscode` | `data/vscode/` | Settings; `workspace/` for your files |
-| `latex` | `data/latex/` | LaTeX projects |
-| `claude_code` | `data/claude_code/` | `config/` and `projects/` |
-| `rust` | `data/rust/` | Rust projects |
-| `uv` | `data/uv/` | Cache, Python versions, installed tools |
-| `freecad` | `data/freecad/` | Settings and files |
-| `chrome` | `data/chrome/` | Browser profile |
-| `nautilus` | `data/nautilus/` | `files/` (Documents, Downloads, Pictures, ...) |
-| `syncthing` | `data/syncthing/` | Configuration |
-| `flameshot` | `data/flameshot/` | Settings; saved screenshots in `screenshots/` |
-| `desktop` | `data/desktop/` | XFCE settings |
+| `zotero` | `data/apps/zotero/` | Profile, and the library in `storage/` |
+| `obsidian` | `data/apps/obsidian/` | Settings; create your vaults in `vaults/` |
+| `git` | `data/apps/git/` | Git configuration, SSH key, known hosts |
+| `vscode` | `data/apps/vscode/` | Settings; `workspace/` for your files |
+| `latex` | `data/apps/latex/` | LaTeX projects |
+| `claude_code` | `data/apps/claude_code/` | `config/` and `projects/` |
+| `rust` | `data/apps/rust/` | Rust projects |
+| `uv` | `data/apps/uv/` | Cache, Python versions, installed tools |
+| `freecad` | `data/apps/freecad/` | Settings and files |
+| `chrome` | `data/apps/chrome/` | Browser profile |
+| `nautilus` | `data/apps/nautilus/` | Settings and cache of Files |
+| `terminal` | `data/apps/terminal/` | `bashrc`, `inputrc`, `terminator.conf`, shell history |
+| `syncthing` | `data/apps/syncthing/` | Configuration |
+| `flameshot` | `data/apps/flameshot/` | Settings; saved screenshots in `screenshots/` |
+| `desktop` | `data/apps/desktop/` | XFCE settings |
 
-**Everything outside `/data/` is lost when you close the launcher.** In particular:
+**Everything outside `/data/` and your home folder is lost when you close the launcher.** In particular:
 
-- Save your files, and point Syncthing's folders and browser downloads, somewhere under `/data/`.
-- The home folder (`/home/researcher`) is not kept, so shell history is lost.
+- Save your files, and point Syncthing's folders and browser downloads, in your home folder or under `/data/`.
+- The terminal's settings are written once: edit `/data/terminal/bashrc` to change your prompt or aliases. Delete a file there to get the default back. Do not edit `~/.bashrc`, it is rewritten at every start.
+- If you share your home folder with Syncthing, share only the folders you need: it also holds hidden files such as caches.
 - VS Code extensions you install yourself are not kept. Those installed at build time are part of the image.
 - Rust's Cargo cache and `cargo install` binaries (`/data/cargo`) are not kept yet: this folder is not mounted on the drive.
-- Start Claude Code from its launcher entry. Run from the `terminal` app, `claude` does not use the configuration on the drive.
 
 The data is not encrypted by this project. Encrypt the drive if you need that.
 
@@ -458,7 +468,7 @@ A minimal `compose.yaml` (paths are relative to the app folder):
 services:
   main:
     volumes:
-      - ../../data/myapp:/data/myapp
+      - ../../data/apps/myapp:/data/myapp
 ```
 
 The `playbook.yaml` structure:
@@ -527,6 +537,30 @@ Then lower the weight of an app you change or update often, so that rebuilding i
 LaTeX shows why the two work together. TeX Live is by far the heaviest part but does not need VS Code, while the LaTeX extensions do. Split into two apps, `texlive` (a high weight, no dependencies) is installed first, and a change to `vscode` no longer reinstalls it.
 
 Estimated starting weights, not measured: `texlive` 1000, `freecad` 500, `desktop` 400, `rust` 350, `vscode` 200, `chrome` 180, `zotero` and `obsidian` 150, `claude_code` 120, `latex` 100, `nautilus` 80, `docker` 60, `terminal`, `syncthing`, `git`, `uv` and `flameshot` 30.
+
+---
+
+## Moving from v0.8 or older
+
+Before v0.9 each app folder was directly under `data/` and your files were in `data/nautilus/files`. Close the launcher, then do this once from the project folder on the host (add `sudo` if your user is not UID 1000):
+
+```bash
+cd data
+rmdir home 2>/dev/null            # an empty one made by a newer start
+mkdir -p apps
+for d in */; do d=${d%/}; case $d in apps|home) ;; *) mv "$d" apps/ ;; esac; done
+mv apps/nautilus/files home       # your Documents, Downloads, projects
+rm -rf apps/nautilus/.cache       # old thumbnail failures
+```
+
+Nothing is deleted. If you skip this, the apps start with empty settings and an empty home, and your data stays where it is.
+
+Claude Code names each project's history folder after the project's path, so for a project that was in `data/nautilus/files/code/x` and is now in `/home/researcher/code/x`, rename it:
+
+```bash
+cd data/apps/claude_code/config/projects
+mv -- -data-nautilus-files-code-x -home-researcher-code-x
+```
 
 ---
 

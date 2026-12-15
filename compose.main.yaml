@@ -19,7 +19,8 @@ services:
 
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
-      # - ./data/home:/home/researcher
+      # Home folder of the container user, kept on the drive
+      - ./data/home:/home/researcher
       - /run/user/${HOST_UID:?err}/pulse:/run/user/${PUID:?err}/pulse
 
     ipc: host

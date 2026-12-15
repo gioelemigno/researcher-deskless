@@ -1,4 +1,4 @@
 services:
   main:
     volumes:
-      - ../../data/latex:/data/latex
+      - ../../data/apps/latex:/data/latex

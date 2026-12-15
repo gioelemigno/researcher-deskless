@@ -2,4 +2,4 @@ services:
   main:
     network_mode: host
     volumes:
-      - ../../data/syncthing:/data/syncthing
+      - ../../data/apps/syncthing:/data/syncthing
