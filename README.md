@@ -67,6 +67,7 @@ researcher-deskless/
 │   ├── generate-compose.py    ← Generates compose.yaml from config.yaml
 │   ├── generate-dockerfile.py ← Generates the Dockerfile, one layer per app
 │   ├── launcher.py            ← GUI launcher
+│   ├── profiles.py            ← Reads the apps and profiles in config.yaml
 │   └── startup.py             ← Runs playbooks at startup
 ├── compose.main.yaml          ← Base compose file (generic, never edited)
 ├── .build/                    ← Generated build steps of each app, do not edit
@@ -74,6 +75,8 @@ researcher-deskless/
 ├── config.yaml                ← Edit this to choose your apps
 ├── Dockerfile.template        ← Base of the Dockerfile
 ├── Dockerfile                 ← Generated from config.yaml, do not edit
+├── .last-build                ← App list of the last build, do not edit
+├── researcher-deskless-<version>.tar.gz ← The saved image, made by make build
 ├── LICENSE
 ├── Makefile
 └── README.md
@@ -244,6 +247,26 @@ The UID/GID is fixed to 1000 on purpose (see `PUID`/`PGID` in the `Makefile`). I
 
 Ownership only matters on filesystems that store it, such as ext4. On exFAT or FAT32 drives it is ignored.
 
+Each app is fully self-contained in its `apps/<name>/` folder:
+
+- `playbook.yaml` — declares apt packages, downloads and installs the app, registers it with the launcher, and handles startup setup
+- `compose.yaml` — declares the app's volume mounts
+
+```
+USB drive
+├── researcher-deskless-<version>.tar.gz  ──►  docker load
+├── data/apps/zotero/ ── -v mount ──►  /data/zotero   (inside container)
+├── data/home/        ── -v mount ──►  /home/researcher
+└── utils/launcher.py                    │
+                                    Tkinter GUI
+                                    ┌────┴─────┐
+                                 Zotero    Obsidian
+                                    └────┬─────┘
+                                    X11 display  ──►  your screen
+```
+
+The container shares the host's network and IPC namespaces, and runs with the `SYS_ADMIN` capability and without a seccomp profile. It is not a strong sandbox: run only software you trust in it.
+
 ### Docker
 
 The `docker` app lets you run `docker` and `docker compose` from a terminal inside the container. It is only enabled when you run a profile that lists it, such as `make run dev`.
@@ -267,26 +290,6 @@ docker run --rm -v "$PWD:/app" python:3.12 ls /app
 Do the same before `docker compose up` if the Compose file mounts local folders. From a `/data/...` path, Docker does not report an error: it creates an empty folder on the host and mounts that instead.
 
 Only folders under `data/` can be mounted this way. `docker build` works from any folder.
-
-Each app is fully self-contained in its `apps/<name>/` folder:
-
-- `playbook.yaml` — declares apt packages, downloads and installs the app, registers it with the launcher, and handles startup setup
-- `compose.yaml` — declares the app's volume mounts
-
-```
-USB drive
-├── researcher-deskless-<version>.tar.gz  ──►  docker load
-├── data/apps/zotero/ ── -v mount ──►  /data/zotero   (inside container)
-├── data/home/        ── -v mount ──►  /home/researcher
-└── utils/launcher.py                    │
-                                    Tkinter GUI
-                                    ┌────┴─────┐
-                                 Zotero    Obsidian
-                                    └────┬─────┘
-                                    X11 display  ──►  your screen
-```
-
-The container shares the host's network and IPC namespaces, and runs with the `SYS_ADMIN` capability and without a seccomp profile. It is not a strong sandbox: run only software you trust in it.
 
 ### Screenshots
 
@@ -344,7 +347,7 @@ It should answer `Hi <your-username>!`. You can now push from any machine you pl
 
 | On the drive | SSH uses |
 |--------------|----------|
-| `data/git/ssh/id_ed25519` exists | the drive's key; the host's SSH agent is not forwarded |
+| `data/apps/git/ssh/id_ed25519` exists | the drive's key; the host's SSH agent is not forwarded |
 | no key | the host's SSH agent, if there is one |
 
 This is checked when the container starts.
