@@ -6,7 +6,7 @@ from pathlib import Path
 from profiles import enabled_apps
 
 # Optional argument: the profile to run
-apps = enabled_apps(*sys.argv[1:])
+apps = enabled_apps(*sys.argv[1:], warn=True)
 
 includes = ["compose.main.yaml"]
 

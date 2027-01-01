@@ -1,0 +1,24 @@
+---
+# Access to the host's NVIDIA GPU, for nvidia-smi and CUDA.
+#
+# Nothing is installed: nvidia-smi and the driver libraries must match the
+# host's driver, so NVIDIA Container Toolkit adds them when the container starts
+# (see compose.yaml). CUDA itself comes with the projects that use it, for
+# example with PyTorch.
+#
+# On hosts that cannot provide the GPU the app is skipped, see utils/profiles.py.
+- name: Install NVIDIA launcher entry
+  hosts: localhost
+  connection: local
+  tags: build
+  tasks:
+    - name: Register with launcher
+      copy:
+        dest: /opt/launcher/apps/nvidia.json
+        content: |
+          {
+            "name": "NVIDIA",
+            "cmd": ["terminator", "--no-dbus", "-T", "NVIDIA", "-x", "watch", "-n", "2", "nvidia-smi"],
+            "color": "#76B900",
+            "env": {}
+          }

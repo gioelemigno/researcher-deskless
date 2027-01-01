@@ -4,6 +4,7 @@
   profiles.py <profile>     apps for `make run <profile>`
   profiles.py --installed   apps installed in the image
 """
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,12 +15,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # Apps that must be asked for by name in a profile: a plain run leaves them out
 OPT_IN = {"docker"}
 
-# Apps that keep their settings in another app's data folder, so both must be
-# enabled together
+# Apps that use another app's data folder or program, so both must be enabled
+# together
 NEEDS = {
     "latex": ["vscode"],
     "claude_code": ["vscode"],
     "rust": ["vscode"],
+    "nvidia": ["terminal"],
 }
 
 # Make targets, which therefore cannot be profile names
@@ -34,7 +36,20 @@ def load_config():
     return yaml.safe_load((ROOT / "config.yaml").read_text()) or {}
 
 
-def enabled_apps(profile=None):
+def nvidia_problem():
+    """Why this host cannot give its GPU to the container, or None if it can.
+
+    Asking Docker for a GPU it cannot provide stops the container from starting.
+    """
+    if not Path("/proc/driver/nvidia/version").exists():
+        return "no NVIDIA driver is loaded on this machine"
+    # The program Docker itself looks for
+    if not shutil.which("nvidia-container-runtime-hook"):
+        return "NVIDIA Container Toolkit is not installed on this machine"
+    return None
+
+
+def enabled_apps(profile=None, warn=False):
     config = load_config()
     installed = config.get("apps") or []
     profiles = config.get("profiles") or {}
@@ -58,6 +73,13 @@ def enabled_apps(profile=None):
         for needed in NEEDS.get(app, []):
             if needed not in apps:
                 fail(f"'{app}' needs '{needed}': add it to the same profile")
+
+    if "nvidia" in apps:
+        problem = nvidia_problem()
+        if problem:
+            apps.remove("nvidia")
+            if warn:
+                print(f"==> Skipping nvidia: {problem}", file=sys.stderr)
 
     return apps
 
