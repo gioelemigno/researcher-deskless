@@ -23,6 +23,7 @@ apps:
   - rust
   - docker      # installed, but only usable in profiles that list it
   - flameshot
+  - nvidia      # skipped on machines without an NVIDIA GPU, see README
 
 # Enabled in every profile
 common:
@@ -32,6 +33,7 @@ common:
   - git
   - syncthing
   - flameshot
+  - nvidia
 
 # Enabled with `make run <profile>`, on top of `common`.
 # Changing these does not rebuild the image.

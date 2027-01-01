@@ -27,6 +27,7 @@ Each tool is an app you can enable in `config.yaml`, using the name in the first
 | `flameshot` | [Flameshot](https://flameshot.org/) | Screenshots with annotations: **Launch** starts one, to copy, save or pin on screen. What you copy or pin lasts until you close the launcher | |
 | `syncthing` | [Syncthing](https://syncthing.net/) | File synchronization between devices | |
 | `docker` | [Docker CLI](https://docs.docker.com/reference/cli/docker/) | Run containers from the drive on the host's Docker (command line only, no launcher entry). Only enabled by [profiles](#profiles) that list it, [read this first](#docker) | |
+| `nvidia` | [NVIDIA GPU](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/) | GPU access for CUDA programs such as PyTorch: **Launch** shows `nvidia-smi`. Skipped on machines that cannot provide it, see [NVIDIA GPU](#nvidia-gpu) | `terminal` |
 | `desktop` | [XFCE](https://www.xfce.org/) | Full desktop environment in its own window | |
 
 Apps in the **Needs** column must be listed **before** the app that needs them in `config.yaml`.
@@ -43,6 +44,8 @@ Every host machine needs:
 - Docker with Docker Compose 2.20 or later, usable without `sudo`
 - An X11 display (standard on Ubuntu with Xorg), with `DISPLAY` and `XAUTHORITY` set
 - `make` and `xhost` (package `x11-xserver-utils`)
+
+To use an NVIDIA GPU, the host also needs the NVIDIA driver and NVIDIA Container Toolkit, see [NVIDIA GPU](#nvidia-gpu).
 
 To build the image you also need internet access, `python3` and PyYAML (`python3-yaml`).
 
@@ -165,16 +168,17 @@ profiles:
 | `cad` | 3D design | `freecad` |
 | `dev` | Programming with containers | `vscode`, `uv`, `rust`, `claude_code`, `docker` |
 
-`common` is `terminal`, `nautilus`, `chrome`, `git`, `syncthing` and `flameshot`.
+`common` is `terminal`, `nautilus`, `chrome`, `git`, `syncthing`, `flameshot` and `nvidia`.
 
 An app that is not enabled has no launcher entry, runs no startup tasks and gets none of its mounts (data folder, devices, sockets). Editing `common` or `profiles` does not rebuild the image.
 
 Rules:
 
 - every app in a profile must also be listed under `apps`;
-- `latex`, `claude_code` and `rust` need `vscode` in the same profile;
+- `latex`, `claude_code` and `rust` need `vscode` in the same profile, and `nvidia` needs `terminal`;
 - only one profile can be given, and it cannot be named like a Make target (`build`, `help`, ...);
-- a plain `make run` enables every installed app except `docker`.
+- a plain `make run` enables every installed app except `docker`;
+- `nvidia` is skipped on machines that cannot provide the GPU.
 
 ### Which data is mounted
 
@@ -290,6 +294,35 @@ docker run --rm -v "$PWD:/app" python:3.12 ls /app
 Do the same before `docker compose up` if the Compose file mounts local folders. From a `/data/...` path, Docker does not report an error: it creates an empty folder on the host and mounts that instead.
 
 Only folders under `data/` can be mounted this way. `docker build` works from any folder.
+
+### NVIDIA GPU
+
+The `nvidia` app gives the container access to the host's NVIDIA GPU, for `nvidia-smi` and CUDA. The other apps do not use it to draw their windows.
+
+The host needs:
+
+- the NVIDIA driver;
+- [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), configured for Docker. Restart Docker after installing it.
+
+To check a host:
+
+```bash
+docker run --rm --gpus all ubuntu:22.04 nvidia-smi
+```
+
+If the driver or the toolkit is missing, `make run` says so and starts without the app. The driver is not in the image, because it must match the one on the host.
+
+#### PyTorch
+
+CUDA is not in the image either: PyTorch brings its own, inside the project's virtual environment. With the `uv` app enabled:
+
+```bash
+uv init my-project && cd my-project
+uv add torch
+uv run python -c "import torch; print(torch.cuda.is_available())"
+```
+
+It should print `True`. This takes several GB on the drive for each project, plus uv's cache.
 
 ### Screenshots
 

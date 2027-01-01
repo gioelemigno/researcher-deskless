@@ -1,0 +1,12 @@
+services:
+  main:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # Needs NVIDIA Container Toolkit on the host, which also provides
+            # nvidia-smi and the driver libraries. `graphics` is left out on
+            # purpose: the other apps keep rendering as they do without it.
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, compute, utility]
